@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rezolv API Test UI</title>
+    <style>
+        /* ── Reset & Base ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+            background: #0f1117;
+            color: #e1e4e8;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        a { color: #58a6ff; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        /* ── Layout ── */
+        .app-header {
+            background: linear-gradient(135deg, #1c2128 0%, #161b22 100%);
+            border-bottom: 1px solid #30363d;
+            padding: 20px 32px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .app-header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #58a6ff, #3fb950);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .app-header .badge {
+            background: #1f6feb;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .app-header .status-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #3fb950;
+            margin-right: 6px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px 32px;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 24px;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            position: sticky;
+            top: 88px;
+            height: calc(100vh - 104px);
+            overflow-y: auto;
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+
+        .nav-section { margin-bottom: 8px; }
+        .nav-section-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #8b949e;
+            padding: 8px 12px 4px;
+        }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            margin: 2px 0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-size: 13px;
+            color: #c9d1d9;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+        .nav-item:hover { background: #1c2128; color: #fff; }
+        .nav-item.active {
+            background: #1f6feb22;
+            color: #58a6ff;
+            border-left: 3px solid #1f6feb;
+        }
+        .nav-item .method-badge {
+            font-size: 9px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            min-width: 38px;
+            text-align: center;
+        }
+        .method-get { background: #1f6feb33; color: #58a6ff; }
+        .method-post { background: #3fb95033; color: #3fb950; }
+        .method-put { background: #d2992233; color: #d29922; }
+        .method-delete { background: #da363333; color: #da3633; }
+
+        /* ── Main Content ── */
+        .main-content { min-height: 70vh; }
+
+        .api-panel {
+            display: none;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .api-panel.active { display: block; }
+
+        .panel-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #30363d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .panel-header h2 { font-size: 18px; font-weight: 600; }
+        .panel-header .endpoint-url {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 13px;
+            color: #8b949e;
+            background: #0d1117;
+            padding: 4px 12px;
+            border-radius: 6px;
+        }
+
+        .panel-body { padding: 24px; }
+
+        /* ── Forms ── */
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #8b949e;
+            margin-bottom: 6px;
+        }
+        .form-group label .required {
+            color: #da3633;
+            margin-left: 2px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #e1e4e8;
+            font-size: 14px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            transition: border-color 0.15s;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: #1f6feb;
+            box-shadow: 0 0 0 3px #1f6feb22;
+        }
+        .form-control::placeholder { color: #484f58; }
+        textarea.form-control { min-height: 80px; resize: vertical; }
+        select.form-control { cursor: pointer; }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        /* ── Buttons ── */
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary {
+            background: #1f6feb;
+            color: #fff;
+        }
+        .btn-primary:hover { background: #388bfd; }
+        .btn-danger {
+            background: #da3633;
+            color: #fff;
+        }
+        .btn-danger:hover { background: #f85149; }
+        .btn-success {
+            background: #238636;
+            color: #fff;
+        }
+        .btn-success:hover { background: #2ea043; }
+        .btn-warning {
+            background: #9e6a03;
+            color: #fff;
+        }
+        .btn-warning:hover { background: #bb8009; }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 12px;
+        }
+
+        /* ── Response ── */
+        .response-area {
+            margin-top: 20px;
+            border-top: 1px solid #30363d;
+            padding-top: 20px;
+        }
+        .response-area h3 {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #8b949e;
+            margin-bottom: 8px;
+        }
+        .response-status {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .response-status.success { background: #3fb95033; color: #3fb950; }
+        .response-status.error { background: #da363333; color: #da3633; }
+
+        .response-body {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 16px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .response-body .key { color: #79c0ff; }
+        .response-body .string { color: #a5d6ff; }
+        .response-body .number { color: #79c0ff; }
+        .response-body .bool { color: #ffa657; }
+        .response-body .null { color: #8b949e; }
+        .response-body .bracket { color: #d2a8ff; }
+        .empty-state {
+            color: #484f58;
+            font-style: italic;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid #30363d;
+            border-top-color: #58a6ff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Quick Stats ── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+        .stat-card .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #58a6ff;
+        }
+        .stat-card .stat-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #8b949e;
+            margin-top: 4px;
+        }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #1c2128;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-size: 13px;
+            display: none;
+            animation: slideIn 0.3s ease;
+            box-shadow: 0 8px 24px #00000066;
+            z-index: 1000;
+        }
+        .toast.show { display: block; }
+        .toast.success { border-left: 4px solid #3fb950; }
+        .toast.error { border-left: 4px solid #da3633; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* ── Checkbox Group ── */
+        .checkbox-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .checkbox-group input[type="checkbox"] {
+            accent-color: #1f6feb;
+        }
+
+        @media (max-width: 1024px) {
+            .container { grid-template-columns: 1fr; padding: 16px; }
+            .sidebar { position: static; height: auto; display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; }
+            .nav-section-title { display: none; }
+            .nav-item { width: auto; font-size: 12px; padding: 6px 10px; }
+            .form-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    <h1>✦ Rezolv API Test UI</h1>
+    <span class="badge">Dev Mode</span>
+    <span style="font-size:13px;color:#8b949e;">
+        <span class="status-dot"></span>Auto-authenticated as admin@rezolv.dev
+    </span>
+</div>
+
+<div class="container">
+
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="nav-section">
+            <div class="nav-section-title">RBAC Admin</div>
+            <button class="nav-item" data-panel="panel-rbac-roles" onclick="switchPanel('panel-rbac-roles')">
+                <span class="method-badge method-get">GET</span> All Roles
+            </button>
+            <button class="nav-item" data-panel="panel-rbac-check" onclick="switchPanel('panel-rbac-check')">
+                <span class="method-badge method-post">POST</span> Check Permission
+            </button>
+            <button class="nav-item" data-panel="panel-rbac-assign" onclick="switchPanel('panel-rbac-assign')">
+                <span class="method-badge method-put">PUT</span> Assign Role
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Auth</div>
+            <button class="nav-item" data-panel="panel-staff-login" onclick="switchPanel('panel-staff-login')">
+                <span class="method-badge method-post">POST</span> Staff Login
+            </button>
+            <button class="nav-item" data-panel="panel-auth-refresh" onclick="switchPanel('panel-auth-refresh')">
+                <span class="method-badge method-post">POST</span> Refresh Token
+            </button>
+            <button class="nav-item" data-panel="panel-auth-logout" onclick="switchPanel('panel-auth-logout')">
+                <span class="method-badge method-post">POST</span> Logout
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Staff</div>
+            <button class="nav-item" data-panel="panel-staff-list" onclick="switchPanel('panel-staff-list')">
+                <span class="method-badge method-get">GET</span> List Staff
+            </button>
+            <button class="nav-item" data-panel="panel-staff-create" onclick="switchPanel('panel-staff-create')">
+                <span class="method-badge method-post">POST</span> Create Staff
+            </button>
+            <button class="nav-item" data-panel="panel-staff-detail" onclick="switchPanel('panel-staff-detail')">
+                <span class="method-badge method-get">GET</span> Staff Detail
+            </button>
+            <button class="nav-item" data-panel="panel-staff-update" onclick="switchPanel('panel-staff-update')">
+                <span class="method-badge method-put">PUT</span> Update Staff
+            </button>
+            <button class="nav-item" data-panel="panel-staff-deactivate" onclick="switchPanel('panel-staff-deactivate')">
+                <span class="method-badge method-delete">DEL</span> Deactivate
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Events</div>
+            <button class="nav-item active" data-panel="panel-events" onclick="switchPanel('panel-events')">
+                <span class="method-badge method-get">GET</span> List Events
+            </button>
+            <button class="nav-item" data-panel="panel-event-create" onclick="switchPanel('panel-event-create')">
+                <span class="method-badge method-post">POST</span> Create Event
+            </button>
+            <button class="nav-item" data-panel="panel-event-resolve" onclick="switchPanel('panel-event-resolve')">
+                <span class="method-badge method-put">PUT</span> Resolve Event
+            </button>
+            <button class="nav-item" data-panel="panel-event-close" onclick="switchPanel('panel-event-close')">
+                <span class="method-badge method-put">PUT</span> Close Event
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Channels</div>
+            <button class="nav-item" data-panel="panel-channels" onclick="switchPanel('panel-channels')">
+                <span class="method-badge method-get">GET</span> My Channels
+            </button>
+            <button class="nav-item" data-panel="panel-channel-members" onclick="switchPanel('panel-channel-members')">
+                <span class="method-badge method-get">GET</span> Channel Members
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Messages</div>
+            <button class="nav-item" data-panel="panel-message-history" onclick="switchPanel('panel-message-history')">
+                <span class="method-badge method-get">GET</span> Message History
+            </button>
+            <button class="nav-item" data-panel="panel-message-send" onclick="switchPanel('panel-message-send')">
+                <span class="method-badge method-post">POST</span> Send Message
+            </button>
+            <button class="nav-item" data-panel="panel-broadcast" onclick="switchPanel('panel-broadcast')">
+                <span class="method-badge method-post">POST</span> Broadcast
+            </button>
+            <button class="nav-item" data-panel="panel-message-pin" onclick="switchPanel('panel-message-pin')">
+                <span class="method-badge method-post">POST</span> Pin Message
+            </button>
+            <button class="nav-item" data-panel="panel-message-delete" onclick="switchPanel('panel-message-delete')">
+                <span class="method-badge method-delete">DEL</span> Delete Message
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">PAX Sessions</div>
+            <button class="nav-item" data-panel="panel-pax-create" onclick="switchPanel('panel-pax-create')">
+                <span class="method-badge method-post">POST</span> Create Session
+            </button>
+            <button class="nav-item" data-panel="panel-pax-login" onclick="switchPanel('panel-pax-login')">
+                <span class="method-badge method-post">POST</span> PAX Login
+            </button>
+            <button class="nav-item" data-panel="panel-pax-status" onclick="switchPanel('panel-pax-status')">
+                <span class="method-badge method-get">GET</span> Session Status
+            </button>
+            <button class="nav-item" data-panel="panel-pax-expire" onclick="switchPanel('panel-pax-expire')">
+                <span class="method-badge method-post">POST</span> Expire Session
+            </button>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Monitor</div>
+            <button class="nav-item" data-panel="panel-audit-logs" onclick="switchPanel('panel-audit-logs')">
+                <span class="method-badge method-get">GET</span> Audit Logs
+            </button>
+            <button class="nav-item" data-panel="panel-audit-detail" onclick="switchPanel('panel-audit-detail')">
+                <span class="method-badge method-get">GET</span> Audit Detail
+            </button>
+            <button class="nav-item" data-panel="panel-webhook" onclick="switchPanel('panel-webhook')">
+                <span class="method-badge method-post">POST</span> Webhook Sim
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: RBAC ROLES -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-rbac-roles">
+            <div class="panel-header">
+                <h2>📋 Role Hierarchy</h2>
+                <span class="endpoint-url">GET /api/rbac/roles</span>
+            </div>
+            <div class="panel-body">
+                <p style="color:#8b949e;font-size:13px;margin-bottom:16px;">
+                    Returns the complete RBAC role hierarchy — all roles, their channel type access, and boolean permissions.
+                </p>
+                <button class="btn btn-primary" onclick="listRoles()">⟳ Load Roles</button>
+                <div class="response-area">
+                    <pre class="response-body" id="rbac-roles-response">Click "Load Roles" to see the role hierarchy</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: RBAC CHECK PERMISSION -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-rbac-check">
+            <div class="panel-header">
+                <h2>🔍 Check Permission</h2>
+                <span class="endpoint-url">POST /api/rbac/check</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Check Mode</label>
+                        <select class="form-control" id="rbac-check-mode" onchange="toggleRbacCheckMode()">
+                            <option value="role">By Role</option>
+                            <option value="user">By User ID</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="rbac-check-role-group">
+                        <label>Role</label>
+                        <select class="form-control" id="rbac-check-role">
+                            <option value="REZOLV_OPS">REZOLV_OPS</option>
+                            <option value="AIRLINE_OCC">AIRLINE_OCC</option>
+                            <option value="HOTEL">HOTEL</option>
+                            <option value="TRANSPORT">TRANSPORT</option>
+                            <option value="CREW">CREW</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="rbac-check-user-group" style="display:none;">
+                        <label>User ID</label>
+                        <input class="form-control" id="rbac-check-user-id" placeholder="UUID of staff user">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Permission (optional)</label>
+                        <select class="form-control" id="rbac-check-permission">
+                            <option value="">— All permissions —</option>
+                            <option value="can_broadcast">can_broadcast</option>
+                            <option value="can_view_all_pax">can_view_all_pax</option>
+                            <option value="can_delete_messages">can_delete_messages</option>
+                            <option value="can_create_events">can_create_events</option>
+                            <option value="can_manage_staff">can_manage_staff</option>
+                            <option value="can_view_audit_log">can_view_audit_log</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Channel Type (optional)</label>
+                        <select class="form-control" id="rbac-check-channel">
+                            <option value="">— No check —</option>
+                            <option value="OPS_AIRLINE">OPS_AIRLINE</option>
+                            <option value="OPS_HOTEL">OPS_HOTEL</option>
+                            <option value="OPS_TRANSPORT">OPS_TRANSPORT</option>
+                            <option value="OPS_CREW">OPS_CREW</option>
+                            <option value="PAX">PAX</option>
+                            <option value="BROADCAST">BROADCAST</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="checkPermission()">🔍 Check</button>
+                <div class="response-area">
+                    <pre class="response-body" id="rbac-check-response">Select a role/user and optional permission/channel to check</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: RBAC ASSIGN ROLE -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-rbac-assign">
+            <div class="panel-header">
+                <h2>🔄 Assign Role</h2>
+                <span class="endpoint-url">PUT /api/rbac/users/{id}/role</span>
+            </div>
+            <div class="panel-body">
+                <p style="color:#8b949e;font-size:13px;margin-bottom:16px;">
+                    Assign a new role to a staff user. Only REZOLV_OPS admins with <code>can_manage_staff</code> can do this.
+                </p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>User ID <span class="required">*</span></label>
+                        <input class="form-control" id="rbac-assign-user-id" placeholder="UUID of staff user">
+                    </div>
+                    <div class="form-group">
+                        <label>New Role <span class="required">*</span></label>
+                        <select class="form-control" id="rbac-assign-role">
+                            <option value="REZOLV_OPS">REZOLV_OPS</option>
+                            <option value="AIRLINE_OCC">AIRLINE_OCC</option>
+                            <option value="HOTEL">HOTEL</option>
+                            <option value="TRANSPORT">TRANSPORT</option>
+                            <option value="CREW">CREW</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="rbac-assign-reprovision">
+                        Re-provision Mattermost channels for new role
+                    </label>
+                </div>
+                <button class="btn btn-warning" onclick="assignRole()">🔄 Assign Role</button>
+                <div class="response-area">
+                    <pre class="response-body" id="rbac-assign-response">Enter a User ID, select a new role, and click Assign Role</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: STAFF LOGIN -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-staff-login">
+            <div class="panel-header">
+                <h2>🔑 Staff Login</h2>
+                <span class="endpoint-url">POST /api/auth/login</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Email <span class="required">*</span></label>
+                        <input class="form-control" id="login-email" value="admin@rezolv.dev" placeholder="email@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Password <span class="required">*</span></label>
+                        <input class="form-control" id="login-password" type="password" value="devadmin123" placeholder="Password">
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="staffLogin()">🔑 Login</button>
+                <div class="response-area">
+                    <pre class="response-body" id="login-response">Enter credentials and click Login</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: AUTH REFRESH -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-auth-refresh">
+            <div class="panel-header">
+                <h2>🔄 Refresh Token</h2>
+                <span class="endpoint-url">POST /api/auth/refresh</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Refresh Token <span class="required">*</span></label>
+                    <textarea class="form-control" id="refresh-token" rows="3" placeholder="Paste refresh token from login response"></textarea>
+                </div>
+                <button class="btn btn-primary" onclick="refreshToken()">🔄 Refresh</button>
+                <div class="response-area">
+                    <pre class="response-body" id="refresh-response">Paste a refresh token and click Refresh</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: AUTH LOGOUT -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-auth-logout">
+            <div class="panel-header">
+                <h2>🚪 Logout</h2>
+                <span class="endpoint-url">POST /api/auth/logout</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Refresh Token to Blacklist <span class="required">*</span></label>
+                    <textarea class="form-control" id="logout-token" rows="3" placeholder="Paste the refresh token to blacklist"></textarea>
+                </div>
+                <button class="btn btn-danger" onclick="staffLogout()">🚪 Logout</button>
+                <div class="response-area">
+                    <pre class="response-body" id="logout-response">Paste a refresh token and click Logout</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: LIST STAFF -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-staff-list">
+            <div class="panel-header">
+                <h2>👥 Staff Users</h2>
+                <span class="endpoint-url">GET /api/staff/list</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Role Filter</label>
+                        <select class="form-control" id="staff-list-role">
+                            <option value="">All Roles</option>
+                            <option value="REZOLV_OPS">REZOLV_OPS</option>
+                            <option value="AIRLINE_OCC">AIRLINE_OCC</option>
+                            <option value="HOTEL">HOTEL</option>
+                            <option value="TRANSPORT">TRANSPORT</option>
+                            <option value="CREW">CREW</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Status Filter</label>
+                        <select class="form-control" id="staff-list-status">
+                            <option value="">All Statuses</option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="DEACTIVATED">Deactivated</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:flex-end;">
+                        <button class="btn btn-primary" onclick="listStaff()">⟳ Refresh</button>
+                    </div>
+                </div>
+                <div class="response-area">
+                    <pre class="response-body" id="staff-list-response">Click Refresh to load staff users</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: CREATE STAFF -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-staff-create">
+            <div class="panel-header">
+                <h2>➕ Create Staff User</h2>
+                <span class="endpoint-url">POST /api/staff</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Email <span class="required">*</span></label>
+                        <input class="form-control" id="staff-create-email" value="ops@airline.com" placeholder="email@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Password <span class="required">*</span></label>
+                        <input class="form-control" id="staff-create-password" type="password" value="password123" placeholder="Min 8 characters">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>First Name <span class="required">*</span></label>
+                        <input class="form-control" id="staff-create-first" value="John" placeholder="First name">
+                    </div>
+                    <div class="form-group">
+                        <label>Last Name <span class="required">*</span></label>
+                        <input class="form-control" id="staff-create-last" value="Smith" placeholder="Last name">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Role <span class="required">*</span></label>
+                        <select class="form-control" id="staff-create-role">
+                            <option value="REZOLV_OPS">REZOLV_OPS</option>
+                            <option value="AIRLINE_OCC" selected>AIRLINE_OCC</option>
+                            <option value="HOTEL">HOTEL</option>
+                            <option value="TRANSPORT">TRANSPORT</option>
+                            <option value="CREW">CREW</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Company <span class="required">*</span></label>
+                        <input class="form-control" id="staff-create-company" value="Example Airlines" placeholder="Company">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="staff-create-mm" checked>
+                        Provision Mattermost account
+                    </label>
+                </div>
+                <button class="btn btn-success" onclick="createStaff()">➕ Create Staff</button>
+                <div class="response-area">
+                    <pre class="response-body" id="staff-create-response">Fill in fields and click Create Staff</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: STAFF DETAIL -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-staff-detail">
+            <div class="panel-header">
+                <h2>👤 Staff Detail</h2>
+                <span class="endpoint-url">GET /api/staff/{id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Staff ID <span class="required">*</span></label>
+                    <input class="form-control" id="staff-detail-id" placeholder="UUID from staff list">
+                </div>
+                <button class="btn btn-primary" onclick="getStaffDetail()">👤 Get Detail</button>
+                <div class="response-area">
+                    <pre class="response-body" id="staff-detail-response">Enter a Staff ID and click Get Detail</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: UPDATE STAFF -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-staff-update">
+            <div class="panel-header">
+                <h2>✏️ Update Staff</h2>
+                <span class="endpoint-url">PUT /api/staff/{id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Staff ID <span class="required">*</span></label>
+                    <input class="form-control" id="staff-update-id" placeholder="UUID of staff to update">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>First Name</label>
+                        <input class="form-control" id="staff-update-first" placeholder="New first name">
+                    </div>
+                    <div class="form-group">
+                        <label>Last Name</label>
+                        <input class="form-control" id="staff-update-last" placeholder="New last name">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Role</label>
+                        <select class="form-control" id="staff-update-role">
+                            <option value="">— No change —</option>
+                            <option value="REZOLV_OPS">REZOLV_OPS</option>
+                            <option value="AIRLINE_OCC">AIRLINE_OCC</option>
+                            <option value="HOTEL">HOTEL</option>
+                            <option value="TRANSPORT">TRANSPORT</option>
+                            <option value="CREW">CREW</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select class="form-control" id="staff-update-status">
+                            <option value="">— No change —</option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="DEACTIVATED">Deactivated</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Company</label>
+                    <input class="form-control" id="staff-update-company" placeholder="New company">
+                </div>
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input class="form-control" id="staff-update-password" type="password" placeholder="New password (min 8 chars)">
+                </div>
+                <button class="btn btn-warning" onclick="updateStaff()">✏️ Update</button>
+                <div class="response-area">
+                    <pre class="response-body" id="staff-update-response">Enter Staff ID, fill fields to update, and click Update</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: DEACTIVATE STAFF -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-staff-deactivate">
+            <div class="panel-header">
+                <h2>🗑️ Deactivate Staff</h2>
+                <span class="endpoint-url">DELETE /api/staff/{id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Staff ID <span class="required">*</span></label>
+                    <input class="form-control" id="staff-deactivate-id" placeholder="UUID of staff to deactivate">
+                </div>
+                <p style="color:#8b949e;font-size:13px;margin-bottom:16px;">
+                    Soft-deletes the user by setting their status to DEACTIVATED.
+                    You cannot deactivate your own account.
+                </p>
+                <button class="btn btn-danger" onclick="deactivateStaff()">🗑️ Deactivate</button>
+                <div class="response-area">
+                    <pre class="response-body" id="staff-deactivate-response">Enter a Staff ID and click Deactivate</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: QUICK STATS (shown on home) -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel active" id="panel-events">
+            <div class="panel-header">
+                <h2>📋 All Events</h2>
+                <span class="endpoint-url">GET /api/events</span>
+            </div>
+            <div class="panel-body">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-total">—</div>
+                        <div class="stat-label">Total Events</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-active" style="color:#3fb950;">—</div>
+                        <div class="stat-label">Active</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-channels" style="color:#d29922;">—</div>
+                        <div class="stat-label">Channels</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-pax" style="color:#58a6ff;">—</div>
+                        <div class="stat-label">PAX Sessions</div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Status Filter</label>
+                        <select id="events-status" class="form-control">
+                            <option value="">All Events</option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="RESOLVED">Resolved</option>
+                            <option value="CLOSED">Closed</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:flex-end;">
+                        <button class="btn btn-primary" onclick="listEvents()">⟳ Refresh</button>
+                    </div>
+                </div>
+                <div class="response-area" id="events-response">
+                    <h3>Response</h3>
+                    <pre class="response-body">Click "Refresh" to load events</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: CREATE EVENT -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-event-create">
+            <div class="panel-header">
+                <h2>➕ Create IRROPS Event</h2>
+                <span class="endpoint-url">POST /api/events/create</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Flight Number <span class="required">*</span></label>
+                        <input class="form-control" id="event-flight" value="QR714" placeholder="QR714">
+                    </div>
+                    <div class="form-group">
+                        <label>Airline <span class="required">*</span></label>
+                        <input class="form-control" id="event-airline" value="Qatar Airways" placeholder="Airline">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Origin <span class="required">*</span></label>
+                        <input class="form-control" id="event-origin" value="DXB" placeholder="DXB">
+                    </div>
+                    <div class="form-group">
+                        <label>Destination <span class="required">*</span></label>
+                        <input class="form-control" id="event-dest" value="LHR" placeholder="LHR">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>PAX Count</label>
+                        <input class="form-control" id="event-pax" type="number" value="247">
+                    </div>
+                    <div class="form-group">
+                        <label>VIP Count</label>
+                        <input class="form-control" id="event-vip" type="number" value="12">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Cancellation Reason <span class="required">*</span></label>
+                    <textarea class="form-control" id="event-reason" placeholder="Reason for disruption">Severe weather at London Heathrow</textarea>
+                </div>
+                <button class="btn btn-success" onclick="createEvent()">🚀 Create Event</button>
+                <div class="response-area" id="event-create-response">
+                    <h3>Response</h3>
+                    <pre class="response-body">Fill in the fields and click "Create Event"</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: RESOLVE EVENT -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-event-resolve">
+            <div class="panel-header">
+                <h2>✅ Resolve Event</h2>
+                <span class="endpoint-url">PUT /api/events/{id}/resolve</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Event ID <span class="required">*</span></label>
+                    <input class="form-control" id="resolve-event-id" placeholder="IRROPS-2025-05-28-QR714">
+                </div>
+                <button class="btn btn-warning" onclick="resolveEvent()">✅ Resolve</button>
+                <div class="response-area">
+                    <pre class="response-body" id="resolve-response">Enter an Event ID and click Resolve</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: CLOSE EVENT -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-event-close">
+            <div class="panel-header">
+                <h2>🔒 Close Event</h2>
+                <span class="endpoint-url">PUT /api/events/{id}/close</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Event ID <span class="required">*</span></label>
+                    <input class="form-control" id="close-event-id" placeholder="IRROPS-2025-05-28-QR714">
+                </div>
+                <button class="btn btn-danger" onclick="closeEvent()">🔒 Close</button>
+                <div class="response-area">
+                    <pre class="response-body" id="close-response">Enter an Event ID and click Close (must be resolved first)</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: MY CHANNELS -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-channels">
+            <div class="panel-header">
+                <h2>📢 My Channels</h2>
+                <span class="endpoint-url">GET /api/channels</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Event ID (optional)</label>
+                        <input class="form-control" id="channels-event-id" placeholder="Leave empty for all active events">
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:flex-end;">
+                        <button class="btn btn-primary" onclick="listChannels()">⟳ Load Channels</button>
+                    </div>
+                </div>
+                <div class="response-area">
+                    <pre class="response-body" id="channels-response">Click "Load Channels" to fetch your channels</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: CHANNEL MEMBERS -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-channel-members">
+            <div class="panel-header">
+                <h2>👥 Channel Members</h2>
+                <span class="endpoint-url">GET /api/channels/{id}/members</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Channel ID (Mattermost ID) <span class="required">*</span></label>
+                    <input class="form-control" id="members-channel-id" placeholder="mm_ch_xxx">
+                </div>
+                <button class="btn btn-primary" onclick="getChannelMembers()">👥 Get Members</button>
+                <div class="response-area">
+                    <pre class="response-body" id="members-response">Enter a Channel ID and click Get Members</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: MESSAGE HISTORY -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-message-history">
+            <div class="panel-header">
+                <h2>💬 Message History</h2>
+                <span class="endpoint-url">GET /api/messages/{channel_id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Channel ID <span class="required">*</span></label>
+                        <input class="form-control" id="history-channel-id" placeholder="mm_ch_xxx">
+                    </div>
+                    <div class="form-group">
+                        <label>Page</label>
+                        <input class="form-control" id="history-page" type="number" value="0">
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="getMessageHistory()">💬 Get Messages</button>
+                <div class="response-area">
+                    <pre class="response-body" id="history-response">Enter a Channel ID and click Get Messages</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: SEND MESSAGE -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-message-send">
+            <div class="panel-header">
+                <h2>📤 Send Message</h2>
+                <span class="endpoint-url">POST /api/messages/send</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Channel ID <span class="required">*</span></label>
+                    <input class="form-control" id="send-channel-id" placeholder="mm_ch_xxx">
+                </div>
+                <div class="form-group">
+                    <label>Event ID <span class="required">*</span></label>
+                    <input class="form-control" id="send-event-id" placeholder="IRROPS-2025-05-28-QR714">
+                </div>
+                <div class="form-group">
+                    <label>Message <span class="required">*</span></label>
+                    <textarea class="form-control" id="send-message" placeholder="Type your message here...">120 rooms confirmed ✓</textarea>
+                </div>
+                <button class="btn btn-success" onclick="sendMessage()">📤 Send</button>
+                <div class="response-area">
+                    <pre class="response-body" id="send-response">Fill in fields and click Send</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: BROADCAST -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-broadcast">
+            <div class="panel-header">
+                <h2>📢 Broadcast</h2>
+                <span class="endpoint-url">POST /api/messages/broadcast</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Event ID <span class="required">*</span></label>
+                    <input class="form-control" id="bc-event-id" placeholder="IRROPS-2025-05-28-QR714">
+                </div>
+                <div class="form-group">
+                    <label>Message <span class="required">*</span></label>
+                    <textarea class="form-control" id="bc-message" placeholder="Broadcast message...">Hotel confirmed. Buses depart Gate D7 at 15:30.</textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Audience</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" id="bc-audience-pax" checked> PAX</label>
+                            <label><input type="checkbox" id="bc-audience-crew"> CREW</label>
+                            <label><input type="checkbox" id="bc-audience-ops"> OPS</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Delivery Channels</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" id="bc-channel-app" checked> APP</label>
+                            <label><input type="checkbox" id="bc-channel-wa"> WhatsApp</label>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-danger" onclick="sendBroadcast()">📢 Broadcast</button>
+                <div class="response-area">
+                    <pre class="response-body" id="bc-response">Configure and click Broadcast</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: PIN MESSAGE -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-message-pin">
+            <div class="panel-header">
+                <h2>📌 Pin Message</h2>
+                <span class="endpoint-url">POST /api/messages/{id}/pin</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Post ID <span class="required">*</span></label>
+                    <input class="form-control" id="pin-post-id" placeholder="mm_post_xxx">
+                </div>
+                <button class="btn btn-warning" onclick="pinMessage()">📌 Pin</button>
+                <div class="response-area">
+                    <pre class="response-body" id="pin-response">Enter a Post ID and click Pin</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: PAX CREATE SESSION -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-pax-create">
+            <div class="panel-header">
+                <h2>🎫 Create PAX Session</h2>
+                <span class="endpoint-url">POST /api/pax/sessions</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>PNR <span class="required">*</span></label>
+                        <input class="form-control" id="pax-create-pnr" value="QKL7RM" placeholder="QKL7RM">
+                    </div>
+                    <div class="form-group">
+                        <label>Event ID <span class="required">*</span></label>
+                        <input class="form-control" id="pax-create-event" placeholder="IRROPS-2025-05-28-QR714">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>First Name <span class="required">*</span></label>
+                        <input class="form-control" id="pax-create-first" value="Amit" placeholder="First name">
+                    </div>
+                    <div class="form-group">
+                        <label>Last Name <span class="required">*</span></label>
+                        <input class="form-control" id="pax-create-last" value="Mehta" placeholder="Last name">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Phone Number (optional)</label>
+                    <input class="form-control" id="pax-create-phone" value="+971501234567" placeholder="+971501234567">
+                </div>
+                <button class="btn btn-success" onclick="createPaxSession()">🎫 Create Session</button>
+                <div class="response-area">
+                    <pre class="response-body" id="pax-create-response">Fill in fields and click Create Session</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: PAX LOGIN -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-pax-login">
+            <div class="panel-header">
+                <h2>🔑 PAX Login</h2>
+                <span class="endpoint-url">POST /api/pax/login</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>PNR <span class="required">*</span></label>
+                        <input class="form-control" id="pax-login-pnr" value="QKL7RM" placeholder="QKL7RM">
+                    </div>
+                    <div class="form-group">
+                        <label>Event ID (optional)</label>
+                        <input class="form-control" id="pax-login-event" placeholder="Leave empty for latest active event">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>First Name <span class="required">*</span></label>
+                        <input class="form-control" id="pax-login-first" value="Amit" placeholder="First name">
+                    </div>
+                    <div class="form-group">
+                        <label>Last Name <span class="required">*</span></label>
+                        <input class="form-control" id="pax-login-last" value="Mehta" placeholder="Last name">
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="paxLogin()">🔑 Login</button>
+                <div class="response-area">
+                    <pre class="response-body" id="pax-login-response">Enter PNR + name and click Login</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: PAX SESSION STATUS -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-pax-status">
+            <div class="panel-header">
+                <h2>📊 PAX Session Status</h2>
+                <span class="endpoint-url">GET /api/pax/sessions/{id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Session ID <span class="required">*</span></label>
+                    <input class="form-control" id="pax-status-id" placeholder="UUID from created session">
+                </div>
+                <button class="btn btn-primary" onclick="getPaxStatus()">📊 Check Status</button>
+                <div class="response-area">
+                    <pre class="response-body" id="pax-status-response">Enter a session ID and click Check Status</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: PAX EXPIRE SESSION -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-pax-expire">
+            <div class="panel-header">
+                <h2>⏰ Expire PAX Session</h2>
+                <span class="endpoint-url">POST /api/pax/sessions/{id}/expire</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Session ID <span class="required">*</span></label>
+                    <input class="form-control" id="pax-expire-id" placeholder="UUID of session to expire">
+                </div>
+                <button class="btn btn-danger" onclick="expirePaxSession()">⏰ Expire</button>
+                <div class="response-area">
+                    <pre class="response-body" id="pax-expire-response">Enter a session ID and click Expire</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: AUDIT LOGS -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-audit-logs">
+            <div class="panel-header">
+                <h2>📋 Audit Logs</h2>
+                <span class="endpoint-url">GET /api/audit-logs</span>
+            </div>
+            <div class="panel-body">
+                <p style="color:#8b949e;font-size:13px;margin-bottom:16px;">
+                    View and filter all message activity across the platform.
+                    Requires <code>can_view_audit_log</code> permission (REZOLV_OPS only).
+                </p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Event ID</label>
+                        <input class="form-control" id="audit-filter-event" placeholder="Filter by event ID">
+                    </div>
+                    <div class="form-group">
+                        <label>Role</label>
+                        <select class="form-control" id="audit-filter-role">
+                            <option value="">All Roles</option>
+                            <option value="REZOLV_OPS">REZOLV_OPS</option>
+                            <option value="AIRLINE_OCC">AIRLINE_OCC</option>
+                            <option value="HOTEL">HOTEL</option>
+                            <option value="TRANSPORT">TRANSPORT</option>
+                            <option value="CREW">CREW</option>
+                            <option value="PAX">PAX</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Channel Type</label>
+                        <select class="form-control" id="audit-filter-channel">
+                            <option value="">All Channels</option>
+                            <option value="OPS_AIRLINE">OPS_AIRLINE</option>
+                            <option value="OPS_HOTEL">OPS_HOTEL</option>
+                            <option value="OPS_TRANSPORT">OPS_TRANSPORT</option>
+                            <option value="OPS_CREW">OPS_CREW</option>
+                            <option value="PAX">PAX</option>
+                            <option value="BROADCAST">BROADCAST</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Source</label>
+                        <select class="form-control" id="audit-filter-source">
+                            <option value="">All Sources</option>
+                            <option value="APP">APP</option>
+                            <option value="WEB">WEB</option>
+                            <option value="WHATSAPP">WHATSAPP</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Search Text</label>
+                        <input class="form-control" id="audit-filter-search" placeholder="Search message content...">
+                    </div>
+                    <div class="form-group">
+                        <label>Page</label>
+                        <input class="form-control" id="audit-filter-page" type="number" value="0">
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="queryAuditLogs()">⟳ Query Logs</button>
+                <div class="response-area">
+                    <pre class="response-body" id="audit-logs-response">Configure filters and click Query Logs</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: AUDIT LOG DETAIL -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-audit-detail">
+            <div class="panel-header">
+                <h2>🔍 Audit Log Detail</h2>
+                <span class="endpoint-url">GET /api/audit-logs/{id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Log ID <span class="required">*</span></label>
+                    <input class="form-control" id="audit-detail-id" placeholder="UUID from audit log list">
+                </div>
+                <button class="btn btn-primary" onclick="getAuditDetail()">🔍 Get Detail</button>
+                <div class="response-area">
+                    <pre class="response-body" id="audit-detail-response">Enter a Log ID and click Get Detail</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: WEBHOOK SIMULATOR -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-webhook">
+            <div class="panel-header">
+                <h2>🔗 Webhook Simulator</h2>
+                <span class="endpoint-url">POST /api/webhooks/mattermost</span>
+            </div>
+            <div class="panel-body">
+                <p style="color:#8b949e;font-size:13px;margin-bottom:16px;">
+                    Simulate a Mattermost outgoing webhook payload. This sends a POST as form-encoded
+                    data, just like Mattermost would. The webhook creates an AuditLog entry syncing the message.
+                </p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Channel ID <span class="required">*</span></label>
+                        <input class="form-control" id="webhook-channel-id" placeholder="mattermost_channel_id">
+                    </div>
+                    <div class="form-group">
+                        <label>User ID <span class="required">*</span></label>
+                        <input class="form-control" id="webhook-user-id" placeholder="mattermost_user_id">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Post ID <span class="required">*</span></label>
+                        <input class="form-control" id="webhook-post-id" placeholder="mm_post_xxx">
+                    </div>
+                    <div class="form-group">
+                        <label>Channel Name</label>
+                        <input class="form-control" id="webhook-channel-name" placeholder="ops-airline-qr714">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Message Text <span class="required">*</span></label>
+                    <textarea class="form-control" id="webhook-message" rows="3" placeholder="Message text from Mattermost...">Hotel booking confirmed for all 247 passengers.</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Webhook Token (for verification)</label>
+                    <input class="form-control" id="webhook-token" placeholder="Leave empty if MATTERMOST_WEBHOOK_SECRET is not set">
+                </div>
+                <button class="btn btn-success" onclick="simulateWebhook()">🔗 Simulate Webhook</button>
+                <div class="response-area">
+                    <pre class="response-body" id="webhook-response">Configure payload and click Simulate Webhook</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- PANEL: DELETE MESSAGE -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="api-panel" id="panel-message-delete">
+            <div class="panel-header">
+                <h2>🗑️ Delete Message</h2>
+                <span class="endpoint-url">DELETE /api/messages/{id}</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Post ID <span class="required">*</span></label>
+                    <input class="form-control" id="delete-post-id" placeholder="mm_post_xxx">
+                </div>
+                <button class="btn btn-danger" onclick="deleteMessage()">🗑️ Delete</button>
+                <div class="response-area">
+                    <pre class="response-body" id="delete-response">Enter a Post ID and click Delete</pre>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+    // ── Navigation ──
+    function switchPanel(panelId) {
+        document.querySelectorAll('.api-panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById(panelId).classList.add('active');
+        document.querySelector(`[data-panel="${panelId}"]`)?.classList.add('active');
+    }
+
+    // ── API Call Helper ──
+    async function apiCall(method, url, body = null) {
+        const opts = {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+        };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(url, opts);
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = text; }
+        return { status: res.status, ok: res.ok, data };
+    }
+
+    function showToast(message, type = 'success') {
+        const t = document.getElementById('toast');
+        t.textContent = message;
+        t.className = `toast ${type} show`;
+        clearTimeout(t._hide);
+        t._hide = setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function renderJson(containerId, status, data) {
+        const el = document.getElementById(containerId);
+        const statusClass = status >= 200 && status < 300 ? 'success' : 'error';
+        const statusText = `${status} ${status >= 200 && status < 300 ? '✅' : '❌'}`;
+        const formatted = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+        el.innerHTML = `<span class="response-status ${statusClass}">${statusText}</span>\n<pre class="response-body">${escapeHtml(formatted)}</pre>`;
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function getChecked(ids) {
+        return ids.filter(id => document.getElementById(id).checked).map(id => {
+            const m = { 'bc-audience-pax': 'PAX', 'bc-audience-crew': 'CREW', 'bc-audience-ops': 'ALL',
+                        'bc-channel-app': 'APP', 'bc-channel-wa': 'WHATSAPP' };
+            return m[id];
+        });
+    }
+
+    // ── Load initial data on page load ──
+    document.addEventListener('DOMContentLoaded', () => {
+        listEvents();
+    });
+
+    // ── EVENTS ──
+    async function listEvents() {
+        const status = document.getElementById('events-status').value;
+        const url = status ? `/api/events?status=${status}` : '/api/events';
+        const { status: st, data } = await apiCall('GET', url);
+        renderJson('events-response', st, data);
+        if (st === 200 && data.events) {
+            document.getElementById('stat-total').textContent = data.total;
+            document.getElementById('stat-active').textContent = data.events.filter(e => e.status === 'ACTIVE').length;
+        }
+        showToast(`Loaded ${data?.events?.length || 0} events`);
+    }
+
+    async function createEvent() {
+        const body = {
+            flight_number: document.getElementById('event-flight').value,
+            airline: document.getElementById('event-airline').value,
+            origin: document.getElementById('event-origin').value,
+            destination: document.getElementById('event-dest').value,
+            pax_count: parseInt(document.getElementById('event-pax').value) || 0,
+            vip_count: parseInt(document.getElementById('event-vip').value) || 0,
+            cancellation_reason: document.getElementById('event-reason').value,
+        };
+        const { status: st, data } = await apiCall('POST', '/api/events/create', body);
+        renderJson('event-create-response', st, data);
+        showToast(st === 201 ? `Event created: ${data.event_id}` : `Error: ${data?.error || data?.message || 'Unknown'}`, st === 201 ? 'success' : 'error');
+        if (st === 201) listEvents();
+    }
+
+    async function resolveEvent() {
+        const id = document.getElementById('resolve-event-id').value;
+        if (!id) return showToast('Please enter an Event ID', 'error');
+        const { status: st, data } = await apiCall('PUT', `/api/events/${id}/resolve`);
+        renderJson('resolve-response', st, data);
+        showToast(st === 200 ? `Resolved: ${id}` : `Error: ${data?.message || data?.detail || 'Unknown'}`, st === 200 ? 'success' : 'error');
+        if (st === 200) listEvents();
+    }
+
+    async function closeEvent() {
+        const id = document.getElementById('close-event-id').value;
+        if (!id) return showToast('Please enter an Event ID', 'error');
+        const { status: st, data } = await apiCall('PUT', `/api/events/${id}/close`);
+        renderJson('close-response', st, data);
+        showToast(st === 200 ? `Closed: ${id}` : `Error: ${data?.message || data?.detail || 'Unknown'}`, st === 200 ? 'success' : 'error');
+        if (st === 200) listEvents();
+    }
+
+    // ── CHANNELS ──
+    async function listChannels() {
+        const eventId = document.getElementById('channels-event-id').value;
+        const url = eventId ? `/api/channels?event_id=${eventId}` : '/api/channels';
+        const { status: st, data } = await apiCall('GET', url);
+        renderJson('channels-response', st, data);
+        if (st === 200 && data.channels) {
+            document.getElementById('stat-channels').textContent = data.channels.length;
+        }
+        showToast(`Loaded ${data?.channels?.length || 0} channels`);
+    }
+
+    async function getChannelMembers() {
+        const channelId = document.getElementById('members-channel-id').value;
+        if (!channelId) return showToast('Please enter a Channel ID', 'error');
+        const { status: st, data } = await apiCall('GET', `/api/channels/${channelId}/members`);
+        renderJson('members-response', st, data);
+        showToast(st === 200 ? `Found ${data?.members?.length || 0} members` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    // ── PAX SESSIONS ──
+    async function createPaxSession() {
+        const body = {
+            pnr: document.getElementById('pax-create-pnr').value,
+            first_name: document.getElementById('pax-create-first').value,
+            last_name: document.getElementById('pax-create-last').value,
+            phone_number: document.getElementById('pax-create-phone').value || undefined,
+            event_id: document.getElementById('pax-create-event').value,
+        };
+        if (!body.pnr || !body.first_name || !body.last_name || !body.event_id) {
+            return showToast('Please fill in all required fields', 'error');
+        }
+        const { status: st, data } = await apiCall('POST', '/api/pax/sessions', body);
+        renderJson('pax-create-response', st, data);
+        if (st === 201) {
+            showToast(`PAX session created! Token: ${data.pax_token?.substring(0, 20)}...`);
+            // Pre-fill status/expire fields
+            document.getElementById('pax-status-id').value = data.session_id;
+            document.getElementById('pax-expire-id').value = data.session_id;
+            // Update PAX count in stats
+            const statEl = document.getElementById('stat-pax');
+            statEl.textContent = parseInt(statEl.textContent || 0) + 1;
+        } else {
+            showToast(`Error: ${data?.error || data?.message || 'Unknown'}`, 'error');
+        }
+    }
+
+    async function paxLogin() {
+        const body = {
+            pnr: document.getElementById('pax-login-pnr').value,
+            first_name: document.getElementById('pax-login-first').value,
+            last_name: document.getElementById('pax-login-last').value,
+            event_id: document.getElementById('pax-login-event').value || undefined,
+        };
+        if (!body.pnr || !body.first_name || !body.last_name) {
+            return showToast('Please fill in PNR and name', 'error');
+        }
+        const { status: st, data } = await apiCall('POST', '/api/pax/login', body);
+        renderJson('pax-login-response', st, data);
+        if (st === 200 || st === 201) {
+            showToast(`Logged in! Session: ${data.session_id}`);
+            document.getElementById('pax-status-id').value = data.session_id;
+            document.getElementById('pax-expire-id').value = data.session_id;
+        } else {
+            showToast(`Error: ${data?.error || data?.message || 'Unknown'}`, 'error');
+        }
+    }
+
+    async function getPaxStatus() {
+        const id = document.getElementById('pax-status-id').value;
+        if (!id) return showToast('Please enter a Session ID', 'error');
+        const { status: st, data } = await apiCall('GET', `/api/pax/sessions/${id}`);
+        renderJson('pax-status-response', st, data);
+        showToast(st === 200 ? `Session is ${data?.status || 'unknown'}` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function expirePaxSession() {
+        const id = document.getElementById('pax-expire-id').value;
+        if (!id) return showToast('Please enter a Session ID', 'error');
+        const { status: st, data } = await apiCall('POST', `/api/pax/sessions/${id}/expire`);
+        renderJson('pax-expire-response', st, data);
+        showToast(st === 200 ? 'Session expired!' : `Error: ${data?.error || data?.message || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    // ── MESSAGES ──
+    async function getMessageHistory() {
+        const channelId = document.getElementById('history-channel-id').value;
+        const page = document.getElementById('history-page').value || 0;
+        if (!channelId) return showToast('Please enter a Channel ID', 'error');
+        const { status: st, data } = await apiCall('GET', `/api/messages/${channelId}?page=${page}`);
+        renderJson('history-response', st, data);
+        showToast(st === 200 ? `Loaded ${data?.messages?.length || 0} messages` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function sendMessage() {
+        const body = {
+            channel_id: document.getElementById('send-channel-id').value,
+            event_id: document.getElementById('send-event-id').value,
+            message: document.getElementById('send-message').value,
+        };
+        if (!body.channel_id || !body.event_id || !body.message) {
+            return showToast('Please fill in all required fields', 'error');
+        }
+        const { status: st, data } = await apiCall('POST', '/api/messages/send', body);
+        renderJson('send-response', st, data);
+        showToast(st === 201 ? 'Message sent!' : `Error: ${data?.error || data?.message || 'Unknown'}`, st === 201 ? 'success' : 'error');
+    }
+
+    async function sendBroadcast() {
+        const audience = getChecked(['bc-audience-pax', 'bc-audience-crew', 'bc-audience-ops']);
+        const channels = getChecked(['bc-channel-app', 'bc-channel-wa']);
+        const body = {
+            event_id: document.getElementById('bc-event-id').value,
+            message: document.getElementById('bc-message').value,
+            audience,
+            channels,
+        };
+        if (!body.event_id || !body.message) {
+            return showToast('Please fill in Event ID and Message', 'error');
+        }
+        const { status: st, data } = await apiCall('POST', '/api/messages/broadcast', body);
+        renderJson('bc-response', st, data);
+        showToast(st === 200 ? `Broadcast sent!` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function pinMessage() {
+        const postId = document.getElementById('pin-post-id').value;
+        if (!postId) return showToast('Please enter a Post ID', 'error');
+        const { status: st, data } = await apiCall('POST', `/api/messages/${postId}/pin`);
+        renderJson('pin-response', st, data);
+        showToast(st === 200 ? 'Message pinned!' : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function deleteMessage() {
+        const postId = document.getElementById('delete-post-id').value;
+        if (!postId) return showToast('Please enter a Post ID', 'error');
+        const { status: st, data } = await apiCall('DELETE', `/api/messages/${postId}`);
+        renderJson('delete-response', st, st === 204 ? { message: 'Deleted successfully (204 No Content)' } : data);
+        showToast(st === 204 ? 'Message deleted!' : `Error`, st === 204 ? 'success' : 'error');
+    }
+
+    // ── AUTH ──
+    // ── RBAC ADMIN ──
+    async function listRoles() {
+        const { status: st, data } = await apiCall('GET', '/api/rbac/roles');
+        renderJson('rbac-roles-response', st, data);
+        showToast(st === 200 ? `Loaded ${data?.total_roles || 0} roles` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    function toggleRbacCheckMode() {
+        const mode = document.getElementById('rbac-check-mode').value;
+        document.getElementById('rbac-check-role-group').style.display = mode === 'role' ? '' : 'none';
+        document.getElementById('rbac-check-user-group').style.display = mode === 'user' ? '' : 'none';
+    }
+
+    async function checkPermission() {
+        const mode = document.getElementById('rbac-check-mode').value;
+        const body = {};
+        if (mode === 'role') {
+            body.role = document.getElementById('rbac-check-role').value;
+        } else {
+            body.user_id = document.getElementById('rbac-check-user-id').value;
+            if (!body.user_id) return showToast('Please enter a User ID', 'error');
+        }
+        const permission = document.getElementById('rbac-check-permission').value;
+        const channel = document.getElementById('rbac-check-channel').value;
+        if (permission) body.permission = permission;
+        if (channel) body.channel_type = channel;
+        const { status: st, data } = await apiCall('POST', '/api/rbac/check', body);
+        renderJson('rbac-check-response', st, data);
+        showToast(st === 200 ? `Checked ${data?.role || 'user'}` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function assignRole() {
+        const userId = document.getElementById('rbac-assign-user-id').value;
+        const role = document.getElementById('rbac-assign-role').value;
+        if (!userId) return showToast('Please enter a User ID', 'error');
+        if (!confirm(`Change role for user ${userId} to ${role}?`)) return;
+        const body = {
+            role,
+            re_provision_mattermost: document.getElementById('rbac-assign-reprovision').checked,
+        };
+        const { status: st, data } = await apiCall('PUT', `/api/rbac/users/${userId}/role`, body);
+        renderJson('rbac-assign-response', st, data);
+        showToast(st === 200 ? `Role changed: ${data?.user?.old_role} → ${data?.user?.new_role}` : `Error: ${data?.error || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    async function staffLogin() {
+        const body = {
+            email: document.getElementById('login-email').value,
+            password: document.getElementById('login-password').value,
+        };
+        if (!body.email || !body.password) {
+            return showToast('Please enter email and password', 'error');
+        }
+        const { status: st, data } = await apiCall('POST', '/api/auth/login', body);
+        renderJson('login-response', st, data);
+        if (st === 200) {
+            showToast(`Logged in as ${data.user?.full_name || body.email}`);
+            // Pre-fill token fields for refresh/logout
+            if (data.refresh_token) {
+                document.getElementById('refresh-token').value = data.refresh_token;
+                document.getElementById('logout-token').value = data.refresh_token;
+            }
+        } else {
+            showToast(`Login failed: ${data?.error || 'Unknown'}`, 'error');
+        }
+    }
+
+    async function refreshToken() {
+        const token = document.getElementById('refresh-token').value;
+        if (!token) return showToast('Please paste a refresh token', 'error');
+        const { status: st, data } = await apiCall('POST', '/api/auth/refresh', { refresh: token });
+        renderJson('refresh-response', st, data);
+        showToast(st === 200 ? 'Token refreshed!' : `Error: ${data?.error || data?.detail || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    async function staffLogout() {
+        const token = document.getElementById('logout-token').value;
+        if (!token) return showToast('Please paste a refresh token', 'error');
+        const { status: st, data } = await apiCall('POST', '/api/auth/logout', { refresh_token: token });
+        renderJson('logout-response', st, data);
+        showToast(st === 200 ? 'Logged out successfully' : `Error: ${data?.error || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    // ── STAFF CRUD ──
+    async function listStaff() {
+        const role = document.getElementById('staff-list-role').value;
+        const status = document.getElementById('staff-list-status').value;
+        let url = '/api/staff/list';
+        const params = [];
+        if (role) params.push(`role=${role}`);
+        if (status) params.push(`status=${status}`);
+        if (params.length) url += '?' + params.join('&');
+        const { status: st, data } = await apiCall('GET', url);
+        renderJson('staff-list-response', st, data);
+        showToast(st === 200 ? `Loaded ${data?.users?.length || 0} staff` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function createStaff() {
+        const body = {
+            email: document.getElementById('staff-create-email').value,
+            first_name: document.getElementById('staff-create-first').value,
+            last_name: document.getElementById('staff-create-last').value,
+            role: document.getElementById('staff-create-role').value,
+            company: document.getElementById('staff-create-company').value,
+            password: document.getElementById('staff-create-password').value,
+            provision_mattermost: document.getElementById('staff-create-mm').checked,
+        };
+        if (!body.email || !body.first_name || !body.last_name || !body.company || !body.password) {
+            return showToast('Please fill in all required fields', 'error');
+        }
+        if (body.password.length < 8) {
+            return showToast('Password must be at least 8 characters', 'error');
+        }
+        const { status: st, data } = await apiCall('POST', '/api/staff', body);
+        renderJson('staff-create-response', st, data);
+        showToast(st === 201 ? `Staff created: ${data?.user?.email}` : `Error: ${data?.error || data?.message || 'Unknown'}`, st === 201 ? 'success' : 'error');
+        if (st === 201 && data?.user?.id) {
+            document.getElementById('staff-detail-id').value = data.user.id;
+        }
+    }
+
+    async function getStaffDetail() {
+        const id = document.getElementById('staff-detail-id').value;
+        if (!id) return showToast('Please enter a Staff ID', 'error');
+        const { status: st, data } = await apiCall('GET', `/api/staff/${id}`);
+        renderJson('staff-detail-response', st, data);
+        showToast(st === 200 ? `Found: ${data?.user?.full_name}` : `Error: ${data?.error || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    async function updateStaff() {
+        const id = document.getElementById('staff-update-id').value;
+        if (!id) return showToast('Please enter a Staff ID', 'error');
+        const body = {};
+        const first = document.getElementById('staff-update-first').value;
+        const last = document.getElementById('staff-update-last').value;
+        const role = document.getElementById('staff-update-role').value;
+        const status = document.getElementById('staff-update-status').value;
+        const company = document.getElementById('staff-update-company').value;
+        const password = document.getElementById('staff-update-password').value;
+        if (first) body.first_name = first;
+        if (last) body.last_name = last;
+        if (role) body.role = role;
+        if (status) body.status = status;
+        if (company) body.company = company;
+        if (password) body.password = password;
+        if (Object.keys(body).length === 0) {
+            return showToast('Fill at least one field to update', 'error');
+        }
+        const { status: st, data } = await apiCall('PUT', `/api/staff/${id}`, body);
+        renderJson('staff-update-response', st, data);
+        showToast(st === 200 ? 'Staff updated!' : `Error: ${data?.error || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    async function deactivateStaff() {
+        const id = document.getElementById('staff-deactivate-id').value;
+        if (!id) return showToast('Please enter a Staff ID', 'error');
+        if (!confirm(`Are you sure you want to deactivate staff user ${id}?`)) return;
+        const { status: st, data } = await apiCall('DELETE', `/api/staff/${id}`);
+        renderJson('staff-deactivate-response', st, data);
+        showToast(st === 200 ? `Deactivated: ${data?.user?.email || id}` : `Error: ${data?.error || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    // ── AUDIT LOGS ──
+    async function queryAuditLogs() {
+        const params = new URLSearchParams();
+        const eventId = document.getElementById('audit-filter-event').value;
+        const role = document.getElementById('audit-filter-role').value;
+        const channel = document.getElementById('audit-filter-channel').value;
+        const source = document.getElementById('audit-filter-source').value;
+        const search = document.getElementById('audit-filter-search').value;
+        const page = document.getElementById('audit-filter-page').value || 0;
+        if (eventId) params.set('event_id', eventId);
+        if (role) params.set('role', role);
+        if (channel) params.set('channel_type', channel);
+        if (source) params.set('source', source);
+        if (search) params.set('search', search);
+        params.set('page', page);
+        const url = '/api/audit-logs?' + params.toString();
+        const { status: st, data } = await apiCall('GET', url);
+        renderJson('audit-logs-response', st, data);
+        showToast(st === 200 ? `Found ${data?.total || 0} log entries` : `Error`, st === 200 ? 'success' : 'error');
+    }
+
+    async function getAuditDetail() {
+        const id = document.getElementById('audit-detail-id').value;
+        if (!id) return showToast('Please enter a Log ID', 'error');
+        const { status: st, data } = await apiCall('GET', `/api/audit-logs/${id}`);
+        renderJson('audit-detail-response', st, data);
+        showToast(st === 200 ? 'Log entry loaded' : `Error: ${data?.error || 'Unknown'}`, st === 200 ? 'success' : 'error');
+    }
+
+    // ── WEBHOOK SIMULATOR ──
+    async function simulateWebhook() {
+        // Build form-encoded payload (Mattermost sends webhooks as form data)
+        const params = new URLSearchParams();
+        const channelId = document.getElementById('webhook-channel-id').value;
+        const userId = document.getElementById('webhook-user-id').value;
+        const postId = document.getElementById('webhook-post-id').value;
+        const channelName = document.getElementById('webhook-channel-name').value;
+        const message = document.getElementById('webhook-message').value;
+        const token = document.getElementById('webhook-token').value;
+        if (!channelId || !userId || !postId || !message) {
+            return showToast('Please fill in Channel ID, User ID, Post ID, and Message', 'error');
+        }
+        params.set('channel_id', channelId);
+        params.set('user_id', userId);
+        params.set('post_id', postId);
+        params.set('channel_name', channelName || 'simulated-channel');
+        params.set('text', message);
+        params.set('team_id', 'simulated-team');
+        params.set('team_domain', 'rezolv');
+        params.set('timestamp', String(Date.now()));
+        if (token) params.set('token', token);
+
+        // Send as form-encoded like Mattermost would
+        try {
+            const res = await fetch('/api/webhooks/mattermost', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: params.toString(),
+            });
+            const text = await res.text();
+            let data;
+            try { data = JSON.parse(text); } catch { data = text; }
+            renderJson('webhook-response', res.status, data);
+            showToast(res.ok ? 'Webhook received! Audit log created.' : `Error: ${data?.error || 'Unknown'}`, res.ok ? 'success' : 'error');
+        } catch (err) {
+            renderJson('webhook-response', 0, { error: err.message });
+            showToast(`Network error: ${err.message}`, 'error');
+        }
+    }
+</script>
+
+</body>
+</html>
