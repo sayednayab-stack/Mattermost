@@ -229,6 +229,10 @@ class PaxSessionResponseSerializer(serializers.Serializer):
     pax_token = serializers.CharField(
         help_text="JWT token for PAX API authentication."
     )
+    mm_token = serializers.CharField(
+        required=False, allow_null=True,
+        help_text="Mattermost personal access token for WebSocket connection."
+    )
     expires_at = serializers.DateTimeField()
     status = serializers.CharField()
 
@@ -279,6 +283,24 @@ class PaxSessionStatusResponseSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
+class PaxFlightResponseSerializer(serializers.Serializer):
+    """Response format for PAX flight status and arrangements."""
+
+    session_id = serializers.UUIDField()
+    pnr = serializers.CharField()
+    first_name = serializers.CharField()
+    last_name = serializers.CharField()
+    flight = serializers.CharField()
+    origin = serializers.CharField()
+    destination = serializers.CharField()
+    airline = serializers.CharField()
+    cancellation_reason = serializers.CharField()
+    event_status = serializers.CharField()
+    session_status = serializers.CharField()
+    vip = serializers.BooleanField()
+    created_at = serializers.DateTimeField()
+
+
 # ── AUTH SERIALIZERS ──────────────────────────────────────
 
 
@@ -299,6 +321,10 @@ class StaffLoginResponseSerializer(serializers.Serializer):
 
     access_token = serializers.CharField()
     refresh_token = serializers.CharField()
+    mm_token = serializers.CharField(
+        required=False, allow_null=True,
+        help_text="Mattermost personal access token for WebSocket connection."
+    )
     user = serializers.DictField(
         child=serializers.CharField(),
         help_text="User profile info (id, email, name, role, etc.).",

@@ -29,6 +29,7 @@ from core.serializers import (
     PaxSessionResponseSerializer,
     PaxLoginSerializer,
     PaxSessionStatusResponseSerializer,
+    PaxFlightResponseSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -297,6 +298,16 @@ class PaxLoginView(APIView):
         # ── Step 4: Generate JWT token ──
         token = get_pax_token(session)
 
+        # ── Step 5: Get Mattermost user token for WebSocket ──
+        mm_token = None
+        if session.mattermost_user_id:
+            try:
+                mm_token = MattermostClient.get_user_token(session.mattermost_user_id)
+            except (MattermostError, Exception) as e:
+                logger.warning(
+                    f"Failed to get Mattermost token for PAX session {session.id}: {e}"
+                )
+
         response_data = PaxSessionResponseSerializer({
             "session_id": session.id,
             "pnr": session.pnr,
@@ -309,6 +320,9 @@ class PaxLoginView(APIView):
             "expires_at": session.expires_at,
             "status": session.status,
         }).data
+
+        if mm_token:
+            response_data["mm_token"] = mm_token
 
         return Response(
             response_data,
@@ -408,3 +422,68 @@ class PaxSessionExpireView(APIView):
             "session_id": session.id,
             "status": session.status,
         })
+
+
+# ── 7.5 PAX FLIGHT STATUS ───────────────────────────────
+
+class PaxFlightView(APIView):
+    """
+    GET /api/pax/flight?session_id=<id>
+
+    Returns flight status and current arrangements for a PAX session.
+    Useful for showing passengers their flight details and what's
+    being arranged (hotel, transport, etc.) via the PAX portal.
+
+    Query params:
+      - session_id: The PAX session UUID (required)
+
+    Response (200):
+    {
+        "session_id": "...",
+        "pnr": "QKL7RM",
+        "flight": "QR714",
+        "origin": "DXB",
+        "destination": "LHR",
+        "airline": "Qatar Airways",
+        "cancellation_reason": "Severe weather at LHR",
+        "event_status": "ACTIVE",
+        "vip": false
+    }
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        session_id = request.query_params.get("session_id", "")
+
+        if not session_id:
+            return Response(
+                {"error": "session_id query parameter is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            session = PaxSession.objects.select_related("event").get(id=session_id)
+        except PaxSession.DoesNotExist:
+            raise NotFound("PAX session not found.")
+
+        event = session.event
+
+        response_data = PaxFlightResponseSerializer({
+            "session_id": session.id,
+            "pnr": session.pnr,
+            "first_name": session.first_name,
+            "last_name": session.last_name,
+            "flight": session.flight,
+            "origin": event.origin,
+            "destination": event.destination,
+            "airline": event.airline,
+            "cancellation_reason": event.cancellation_reason,
+            "event_status": event.status,
+            "session_status": session.status,
+            "vip": False,  # VIP status could come from a booking API later
+            "created_at": session.created_at,
+        }).data
+
+        return Response(response_data)

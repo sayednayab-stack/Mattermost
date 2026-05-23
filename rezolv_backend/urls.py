@@ -25,6 +25,7 @@ from core.views.pax import (
     PaxLoginView,
     PaxSessionStatusView,
     PaxSessionExpireView,
+    PaxFlightView,
 )
 from core.views.auth import (
     StaffLoginView,
@@ -35,16 +36,23 @@ from core.views.staff import (
     StaffListView,
     StaffDetailView,
 )
+from core.views.staff_auth import (
+    SetPasswordView,
+    PasswordResetRequestView,
+)
+from core.views.staff_import import StaffImportView
 from core.views.rbac import (
     RoleListView,
     PermissionCheckView,
     UserRoleAssignView,
 )
 from core.views.webhooks import mattermost_webhook
+from core.views.whatsapp_webhook import whatsapp_webhook
 from core.views.audit_log import (
     AuditLogListView,
     AuditLogDetailView,
 )
+from core.views.audit_export import AuditLogExportView
 from rest_framework_simplejwt.views import TokenRefreshView
 
 urlpatterns = [
@@ -63,10 +71,13 @@ urlpatterns = [
     path("api/pax/sessions/<uuid:session_id>", PaxSessionStatusView.as_view(), name="pax-session-status"),
     path("api/pax/sessions/<uuid:session_id>/expire", PaxSessionExpireView.as_view(), name="pax-session-expire"),
     path("api/pax/login", PaxLoginView.as_view(), name="pax-login"),
+    path("api/pax/flight", PaxFlightView.as_view(), name="pax-flight"),
     # ── Phase 2 — Auth API Endpoints ─────────────────────────
     path("api/auth/login", StaffLoginView.as_view(), name="auth-login"),
     path("api/auth/refresh", TokenRefreshView.as_view(), name="auth-refresh"),
     path("api/auth/logout", StaffLogoutView.as_view(), name="auth-logout"),
+    path("api/auth/staff/set-password", SetPasswordView.as_view(), name="auth-set-password"),
+    path("api/auth/staff/reset-password", PasswordResetRequestView.as_view(), name="auth-reset-password"),
     # ── Phase 2 — Staff CRUD ──────────────────────────────────
     path("api/staff", StaffCreateView.as_view(), name="staff-create"),
     path("api/staff/list", StaffListView.as_view(), name="staff-list"),
@@ -80,10 +91,15 @@ urlpatterns = [
     path("api/messages/broadcast", BroadcastMessageView.as_view(), name="message-broadcast"),
     path("api/messages/<str:identifier>/pin", PinMessageView.as_view(), name="message-pin"),
     path("api/messages/<str:identifier>", MessageDetailView.as_view(), name="message-detail"),
+    # ── Phase 2 — Admin: Staff Management ─────────────────────
+    path("api/admin/staff/import", StaffImportView.as_view(), name="staff-import"),
+    # ── Phase 8 — WhatsApp Webhook (Meta calls this) ──────────
+    path("webhook/whatsapp", whatsapp_webhook, name="wa-webhook"),
     # ── Phase 9 — Mattermost Webhook Receiver ─────────────────
     path("api/webhooks/mattermost", mattermost_webhook, name="mm-webhook"),
     # ── Phase 9 — Audit Log Query ─────────────────────────────
     path("api/audit-logs", AuditLogListView.as_view(), name="audit-log-list"),
+    path("api/audit-logs/export", AuditLogExportView.as_view(), name="audit-log-export"),
     path("api/audit-logs/<uuid:log_id>", AuditLogDetailView.as_view(), name="audit-log-detail"),
 ]
 

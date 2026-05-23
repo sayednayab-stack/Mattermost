@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import useMessages from "@/hooks/useMessages";
+import { getMattermostToken } from "@/lib/auth";
 
 /* ─── Helpers ─────────────────────────────────── */
 
@@ -53,23 +55,34 @@ export default function EventDetailPage() {
 
   const [event, setEvent] = useState(null);
   const [channels, setChannels] = useState([]);
-  const [messages, setMessages] = useState([]);
   const [selectedChannel, setSelectedChannel] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [loadingMessages, setLoadingMessages] = useState(false);
   const [error, setError] = useState(null);
   const [channelSearch, setChannelSearch] = useState("");
   const [messageInput, setMessageInput] = useState("");
-  const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(null);
+  const [mmToken, setMmToken] = useState(null);
   const messagesEndRef = useRef(null);
+
+  // ── Get Mattermost token for WebSocket ──
+  useEffect(() => {
+    getMattermostToken().then((token) => {
+      if (token) setMmToken(token)
+    })
+  }, [])
+
+  // ── useMessages hook for live delivery ──
+  const { messages, connected, loading: messagesLoading, sending, sendMessage: sendLiveMessage } = useMessages(
+    selectedChannel?.id,
+    mmToken,
+    { eventId }
+  )
 
   /* ── Fetch event info + channels ── */
   const loadEvent = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // Fetch all events to find this one
       const evData = await api("/events");
       const allEvents = evData.events ?? [];
       const found = allEvents.find((e) => e.id === eventId);
@@ -80,7 +93,6 @@ export default function EventDetailPage() {
       }
       setEvent(found);
 
-      // Fetch channels for this event
       const chData = await api(`/channels?event_id=${encodeURIComponent(eventId)}`);
       setChannels(chData.channels ?? []);
     } catch (e) {
@@ -97,53 +109,21 @@ export default function EventDetailPage() {
     loadEvent();
   }, [loadEvent]);
 
-  /* ── Fetch messages for selected channel ── */
-  const loadMessages = useCallback(async (channelId) => {
-    setLoadingMessages(true);
-    try {
-      const data = await api(`/messages/${channelId}`);
-      setMessages(data.messages ?? []);
-    } catch {
-      setMessages([]);
-    }
-    setLoadingMessages(false);
-  }, []);
-
   /* ── Send message ── */
-  const sendMessage = useCallback(async () => {
+  const handleSendMessage = useCallback(async () => {
     const text = messageInput.trim();
     if (!text || !selectedChannel) return;
 
-    setSending(true);
     setSendError(null);
-
-    try {
-      await api("/messages/send", {
-        method: "POST",
-        body: JSON.stringify({
-          channel_id: selectedChannel.id,
-          message: text,
-          event_id: eventId,
-        }),
-      });
-      setMessageInput("");
-      // Refresh messages after sending
-      loadMessages(selectedChannel.id);
-    } catch (e) {
-      setSendError(
-        typeof e === "object" && e.error
-          ? e.error
-          : "Failed to send message."
-      );
-    }
-    setSending(false);
-  }, [messageInput, selectedChannel, eventId, loadMessages]);
+    sendLiveMessage(text);
+    setMessageInput("");
+  }, [messageInput, selectedChannel, sendLiveMessage]);
 
   /* ── Keyboard shortcut ── */
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      handleSendMessage();
     }
   };
 
@@ -156,8 +136,6 @@ export default function EventDetailPage() {
 
   const handleChannelClick = (ch) => {
     setSelectedChannel(ch);
-    setMessages([]);
-    loadMessages(ch.id);
   };
 
   /* ── Filter channels by search ── */
@@ -367,19 +345,33 @@ export default function EventDetailPage() {
                 <h2>
                   {selectedChannel.type?.replace(/_/g, " ").toLowerCase()}
                 </h2>
-                <div
-                  className="refresh-btn"
-                  onClick={() => {
-                    setMessages([]);
-                    loadMessages(selectedChannel.id);
-                  }}
-                >
-                  ↻
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.3rem",
+                      fontSize: "0.7rem",
+                      color: connected ? "var(--green)" : "var(--text-muted)",
+                      fontWeight: 500,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: "50%",
+                        background: connected ? "var(--green)" : "var(--text-muted)",
+                        display: "inline-block",
+                      }}
+                    />
+                    {connected ? "LIVE" : "OFFLINE"}
+                  </span>
                 </div>
               </div>
 
               <div className="messages-list">
-                {loadingMessages ? (
+                {messagesLoading ? (
                   <div className="loading">Loading messages…</div>
                 ) : messages.length === 0 ? (
                   <div className="loading" style={{ padding: "2rem 1rem" }}>
@@ -387,7 +379,10 @@ export default function EventDetailPage() {
                   </div>
                 ) : (
                   messages.map((msg) => (
-                    <div className="message-item" key={msg.id}>
+                    <div
+                      className={`message-item ${msg.pending ? "pending" : ""} ${msg.failed ? "failed" : ""}`}
+                      key={msg.id}
+                    >
                       <div className="message-sender">
                         <span className="message-author">
                           {msg.sender?.name || "Unknown"}
@@ -399,13 +394,22 @@ export default function EventDetailPage() {
                         </span>
                         <span className="message-time">
                           {formatTime(msg.timestamp)}
+                          {msg.pending && (
+                            <span style={{ marginLeft: "0.4rem", color: "var(--yellow)", fontSize: "0.65rem" }}>
+                              sending…
+                            </span>
+                          )}
+                          {msg.failed && (
+                            <span style={{ marginLeft: "0.4rem", color: "var(--red)", fontSize: "0.65rem" }}>
+                              failed
+                            </span>
+                          )}
                         </span>
                       </div>
                       <div className="message-text">{msg.text}</div>
                     </div>
                   ))
                 )}
-                {/* Auto-scroll anchor */}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -426,7 +430,7 @@ export default function EventDetailPage() {
                   />
                   <button
                     className="composer-btn"
-                    onClick={sendMessage}
+                    onClick={handleSendMessage}
                     disabled={sending || !messageInput.trim()}
                   >
                     {sending ? "…" : "Send"}

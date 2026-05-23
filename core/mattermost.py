@@ -321,6 +321,14 @@ class MattermostClient:
             "channel_id": channel_id,
             "message": message,
         }
+
+        # When posting as the bot (no user_id), use a descriptive display name
+        # instead of the generic bot name.
+        # EnablePostUsernameOverride must be true in Mattermost config (it is).
+        if not user_id:
+            props = props or {}
+            props.setdefault("override_username", "Rezolv System")
+
         if props:
             data["props"] = props
         if user_id:

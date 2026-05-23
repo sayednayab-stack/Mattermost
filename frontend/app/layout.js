@@ -18,6 +18,9 @@ export default function RootLayout({ children }) {
               <a href="/pax" className="nav-link">
                 🎫 PAX Sessions
               </a>
+              <a href="/staff" className="nav-link">
+                👥 Staff
+              </a>
             </div>
           </nav>
         </div>

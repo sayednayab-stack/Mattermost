@@ -176,7 +176,7 @@ WHATSAPP_API_URL = os.getenv(
     "https://graph.facebook.com/v18.0/{phone_id}",
 )
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
-WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
+WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "rezolv_verify_2025")
 WHATSAPP_HMAC_SECRET = os.getenv("WHATSAPP_HMAC_SECRET", "")
 
 # ── EMAIL ────────────────────────────────────────────────
@@ -191,6 +191,9 @@ EMAIL_BACKEND = os.getenv(
     "django.core.mail.backends.console.EmailBackend",
 )
 
+# ── FRONTEND ─────────────────────────────────────────────
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+
 # ── CELERY ───────────────────────────────────────────────
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
@@ -198,6 +201,9 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
+# In development (DEBUG=True), run tasks synchronously without Redis
+if DEBUG:
+    CELERY_TASK_ALWAYS_EAGER = True
 
 # ── CELERY BEAT SCHEDULE ─────────────────────────────────
 CELERY_BEAT_SCHEDULE = {

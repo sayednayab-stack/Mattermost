@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import useMessages from "@/hooks/useMessages";
+import { setPaxMmToken } from "@/lib/auth";
 
 /* ─── Helpers ─────────────────────────────────── */
 
@@ -64,13 +66,18 @@ export default function PaxPage() {
 
   /* ── Channel Messages Viewer ── */
   const [viewerChannelId, setViewerChannelId] = useState("");
-  const [viewerMessages, setViewerMessages] = useState([]);
-  const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState(null);
   const [messageInput, setMessageInput] = useState("");
-  const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(null);
+  const [mmToken, setMmToken] = useState(null);
   const messagesEndRef = useRef(null);
+
+  // ── useMessages hook for live delivery ──
+  const { messages: viewerMessages, connected, loading: viewerLoading, sending, sendMessage: sendLiveMessage } = useMessages(
+    viewerChannelId,
+    mmToken,
+    { eventId: statusResult?.event_id }
+  )
 
   /* ── Load events for dropdown ── */
   useEffect(() => {
@@ -103,6 +110,11 @@ export default function PaxPage() {
         body: JSON.stringify(body),
       });
       setCreateResult(res);
+      // Store mm_token from PAX session if available
+      if (res.mm_token) {
+        setMmToken(res.mm_token)
+        setPaxMmToken(res.mm_token)
+      }
       // Pre-fill status check with the new session ID
       setStatusSessionId(res.session_id);
     } catch (e) {
@@ -131,6 +143,15 @@ export default function PaxPage() {
       });
       setLoginResult(res);
       setStatusSessionId(res.session_id);
+      // Store mm_token for WebSocket connection
+      if (res.mm_token) {
+        setMmToken(res.mm_token)
+        setPaxMmToken(res.mm_token)
+      }
+      // Auto-load channel messages if channel ID is returned
+      if (res.mattermost_channel_id) {
+        setViewerChannelId(res.mattermost_channel_id)
+      }
     } catch (e) {
       setLoginError(typeof e === "object" ? (e.error || e.detail || JSON.stringify(e)) : e);
     }
@@ -153,42 +174,14 @@ export default function PaxPage() {
     setCheckingStatus(false);
   }, [statusSessionId]);
 
-  /* ── Load channel messages ── */
-  const loadMessages = useCallback(async (channelId) => {
-    setViewerLoading(true);
-    setViewerError(null);
-    try {
-      const data = await api(`/messages/${channelId}`);
-      setViewerMessages(data.messages ?? []);
-    } catch (e) {
-      setViewerMessages([]);
-      setViewerError(typeof e === "object" ? (e.error || e.detail || "Failed to load messages.") : e);
-    }
-    setViewerLoading(false);
-  }, []);
-
   /* ── Send message to PAX channel ── */
-  const sendPaxMessage = useCallback(async () => {
+  const sendPaxMessage = useCallback(() => {
     const text = messageInput.trim();
     if (!text || !viewerChannelId.trim()) return;
-    setSending(true);
     setSendError(null);
-    try {
-      await api("/messages/send", {
-        method: "POST",
-        body: JSON.stringify({
-          channel_id: viewerChannelId.trim(),
-          message: text,
-          event_id: statusResult?.event_id || viewerChannelId.trim(),
-        }),
-      });
-      setMessageInput("");
-      loadMessages(viewerChannelId.trim());
-    } catch (e) {
-      setSendError(typeof e === "object" ? (e.error || e.detail || "Failed to send.") : e);
-    }
-    setSending(false);
-  }, [messageInput, viewerChannelId, statusResult, loadMessages]);
+    sendLiveMessage(text)
+    setMessageInput("");
+  }, [messageInput, viewerChannelId, sendLiveMessage]);
 
   const handleViewerKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -207,12 +200,12 @@ export default function PaxPage() {
   const handleLoadChannel = (e) => {
     e.preventDefault();
     if (!viewerChannelId.trim()) return;
-    loadMessages(viewerChannelId.trim());
+    // Just setting the channel ID triggers useMessages to load
+    setViewerChannelId(viewerChannelId.trim());
   };
 
   const autoFillViewer = (channelId) => {
     setViewerChannelId(channelId);
-    loadMessages(channelId);
   };
 
   /* ─── Render ────────────────────────────────── */

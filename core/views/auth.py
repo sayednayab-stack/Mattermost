@@ -22,6 +22,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 
 from core.authentication import get_staff_token_pair
 from core.models import StaffUser
+from core.mattermost import MattermostClient, MattermostError
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +49,23 @@ class StaffLoginView(APIView):
             request.user.last_login = timezone.now()
             request.user.save(update_fields=["last_login"])
 
-            return Response(
-                {
-                    "access_token": tokens["access_token"],
-                    "refresh_token": tokens["refresh_token"],
-                    "user": self._serialize_user(request.user),
-                }
-            )
+            # ── Get Mattermost user token for WebSocket ──
+            mm_token = None
+            if request.user.mattermost_id:
+                try:
+                    mm_token = MattermostClient.get_user_token(request.user.mattermost_id)
+                except (MattermostError, Exception) as e:
+                    logger.warning(f"Failed to get Mattermost token for {request.user.email}: {e}")
+
+            response_data = {
+                "access_token": tokens["access_token"],
+                "refresh_token": tokens["refresh_token"],
+                "user": self._serialize_user(request.user),
+            }
+            if mm_token:
+                response_data["mm_token"] = mm_token
+
+            return Response(response_data)
 
         # ── Standard email + password authentication ──
         email = request.data.get("email", "").strip().lower()
@@ -109,13 +120,24 @@ class StaffLoginView(APIView):
 
         logger.info(f"Staff login: {user.email} ({user.role})")
 
-        return Response(
-            {
-                "access_token": tokens["access_token"],
-                "refresh_token": tokens["refresh_token"],
-                "user": self._serialize_user(user),
-            }
-        )
+        # ── Get Mattermost user token for WebSocket ──
+        mm_token = None
+        if user.mattermost_id:
+            try:
+                mm_token = MattermostClient.get_user_token(user.mattermost_id)
+            except (MattermostError, Exception) as e:
+                logger.warning(f"Failed to get Mattermost token for {user.email}: {e}")
+
+        # Store mm_token in localStorage-friendly format
+        response_data = {
+            "access_token": tokens["access_token"],
+            "refresh_token": tokens["refresh_token"],
+            "user": self._serialize_user(user),
+        }
+        if mm_token:
+            response_data["mm_token"] = mm_token
+
+        return Response(response_data)
 
     def _serialize_user(self, user: StaffUser) -> dict:
         """Return a safe user profile dict (no password hash)."""

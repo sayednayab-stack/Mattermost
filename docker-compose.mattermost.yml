@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     mmuser
+      POSTGRES_PASSWORD: mmpassword
+      POSTGRES_DB:       mattermost
+    volumes:
+      - mm-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "8065:8065"
+    environment:
+      # ── Database ──────────────────────────────────────
+      MM_SQLSETTINGS_DRIVERNAME:        postgres
+      MM_SQLSETTINGS_DATASOURCE:        postgres://mmuser:mmpassword@db:5432/mattermost?sslmode=disable&connect_timeout=10
+
+      # ── Server ────────────────────────────────────────
+      MM_SERVICESETTINGS_SITEURL:       http://localhost:8065
+      MM_SERVICESETTINGS_LISTENADDRESS: :8065
+
+      # ── Allowed internal connections (for webhooks) ───
+      MM_SERVICESETTINGS_ALLOWEDUNTRUSTEDINTERNALCONNECTIONS: *
+
+      # ── API & Webhooks ────────────────────────────────
+      MM_SERVICESETTINGS_ENABLEAPIV4:                     true
+      MM_SERVICESETTINGS_ENABLEINCOMINGWEBHOOKS:          true
+      MM_SERVICESETTINGS_ENABLEOUTGOINGWEBHOOKS:          true
+      MM_SERVICESETTINGS_ENABLEPOSTUSERNAMEOVERRIDE:      true
+      MM_SERVICESETTINGS_ENABLEPOSTICONOVERRIDE:          true
+      MM_SERVICESETTINGS_ALLOWCORSFROM:                   http://localhost:3000
+
+      # ── Email signup (needed for initial admin creation) ─
+      MM_SERVICESETTINGS_ENABLEEMAILSIGNUP:               true
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS:          true
+
+      # ── Team settings ─────────────────────────────────
+      MM_TEAMSETTINGS_ENABLEUSERCREATION:                 true
+      MM_TEAMSETTINGS_ENABLEOPENSERVER:                   true
+      MM_TEAMSETTINGS_RESTRICTDIRECTMSG:                  any
+
+      # ── Plugins (enable for WebSocket support) ────────
+      MM_PLUGINSETTINGS_ENABLE:                           true
+
+      # ── Logging ───────────────────────────────────────
+      MM_LOGSETTINGS_ENABLECONSOLE:                       true
+      MM_LOGSETTINGS_CONSOLELEVEL:                        DEBUG
+      MM_LOGSETTINGS_ENABLEFILE:                          true
+      MM_LOGSETTINGS_FILELEVEL:                           INFO
+
+      # ── Rate limiting ─────────────────────────────────
+      MM_RATELIMITSETTINGS_ENABLE:                        false
+
+    volumes:
+      - mm-data:/mattermost/data
+      - mm-logs:/mattermost/logs
+      - mm-config:/mattermost/config
+
+volumes:
+  mm-postgres-data:
+  mm-data:
+  mm-logs:
+  mm-config:

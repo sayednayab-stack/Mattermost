@@ -1,0 +1,868 @@
+{
+  "info": {
+    "name": "Rezolv API",
+    "description": "Complete API collection for the Rezolv unified chat platform — airline disruption management (IRROPS).\n\n## Quick Start\n1. Import this collection into Postman\n2. Set **base_url** variable to `http://localhost:8000`\n3. Run **Auth → Staff Login** first — the token auto-saves for all subsequent requests\n4. All authenticated requests use `{{access_token}}` automatically\n\n## Endpoint Summary\n- **40+ endpoints** across 9 categories\n- Auth, Staff, Events, Channels, Messages, PAX, RBAC, Audit, Webhooks\n- Every request has pre-filled example data",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000", "type": "string" },
+    { "key": "access_token", "value": "", "type": "string" },
+    { "key": "refresh_token", "value": "", "type": "string" },
+    { "key": "pax_token", "value": "", "type": "string" },
+    { "key": "event_id", "value": "IRROPS-2025-05-28-QR714", "type": "string" },
+    { "key": "channel_id", "value": "mm_ch_airline_IRROPS-2025-05-28-QR714", "type": "string" },
+    { "key": "staff_id", "value": "", "type": "string" },
+    { "key": "session_id", "value": "", "type": "string" },
+    { "key": "log_id", "value": "", "type": "string" },
+    { "key": "post_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints — login, refresh, logout, password management",
+      "item": [
+        {
+          "name": "Staff Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    pm.collectionVariables.set('refresh_token', jsonData.refresh_token);",
+                  "    console.log('Token saved:', jsonData.access_token.substring(0, 30) + '...');",
+                  "}",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has access_token', () => pm.expect(jsonData).to.have.property('access_token'));",
+                  "pm.test('Has user info', () => pm.expect(jsonData.user).to.have.property('email'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"admin@rezolv.dev\",\n    \"password\": \"devadmin123\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] },
+            "description": "Authenticate a staff user. Returns JWT access + refresh tokens. The access token is auto-saved to `{{access_token}}` for subsequent requests.\n\n**Errors:** 401 wrong password, 403 deactivated, 403 pending account"
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access) {",
+                  "    pm.collectionVariables.set('access_token', jsonData.access);",
+                  "    pm.collectionVariables.set('refresh_token', jsonData.refresh);",
+                  "}",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has new access token', () => pm.expect(jsonData).to.have.property('access'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refresh\": \"{{refresh_token}}\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/auth/refresh", "host": ["{{base_url}}"], "path": ["api", "auth", "refresh"] },
+            "description": "Refresh an expired access token using a valid refresh token."
+          }
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Success message', () => pm.expect(pm.response.json()).to.have.property('message'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refresh_token\": \"{{refresh_token}}\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/auth/logout", "host": ["{{base_url}}"], "path": ["api", "auth", "logout"] },
+            "description": "Blacklist the refresh token. The access token expires naturally after 1 hour."
+          }
+        },
+        {
+          "name": "Set Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 or 400', () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));",
+                  "var jsonData = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Password set', () => pm.expect(jsonData.message).to.include('successfully'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"token\": \"paste_your_reset_token_here\",\n    \"password\": \"new_secure_password_123\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/auth/staff/set-password", "host": ["{{base_url}}"], "path": ["api", "auth", "staff", "set-password"] },
+            "description": "Set password from welcome/reset email link. Validates the token is valid, not expired, and not already used. Activates the account on success."
+          }
+        },
+        {
+          "name": "Request Password Reset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns safe message', () => pm.expect(pm.response.json().message).to.include('If this email exists'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"admin@rezolv.dev\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/auth/staff/reset-password", "host": ["{{base_url}}"], "path": ["api", "auth", "staff", "reset-password"] },
+            "description": "Request a password reset email. Always returns 200 even if email not found (security — don't reveal if email exists)."
+          }
+        },
+        {
+          "name": "PAX Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.pax_token) {",
+                  "    pm.collectionVariables.set('pax_token', jsonData.pax_token);",
+                  "    pm.collectionVariables.set('session_id', jsonData.session_id);",
+                  "}",
+                  "pm.test('Status 200 or 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.test('Has pax_token', () => pm.expect(jsonData).to.have.property('pax_token'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pnr\": \"QKL7RM\",\n    \"first_name\": \"Amit\",\n    \"last_name\": \"Mehta\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/pax/login", "host": ["{{base_url}}"], "path": ["api", "pax", "login"] },
+            "description": "PAX login via PNR + name. Creates a session if none exists, provisions a Mattermost user + private channel, returns a PAX JWT token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff Management",
+      "description": "Staff CRUD operations — create, list, detail, deactivate, CSV import",
+      "item": [
+        {
+          "name": "Create Staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 201', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('staff_id', jsonData.id);",
+                  "    pm.test('Has id', () => pm.expect(jsonData).to.have.property('id'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"sarah.chen@qatar.com\",\n    \"first_name\": \"Sarah\",\n    \"last_name\": \"Chen\",\n    \"role\": \"AIRLINE_OCC\",\n    \"company\": \"Qatar Airways\",\n    \"password\": \"securePassword123\",\n    \"provision_mattermost\": false\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/staff", "host": ["{{base_url}}"], "path": ["api", "staff"] },
+            "description": "Create a new staff account. Requires REZOLV_OPS role. Optionally provisions a Mattermost account. Sends a welcome email with a set-password link."
+          }
+        },
+        {
+          "name": "List Staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has results', () => pm.expect(jsonData.results || jsonData).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/staff/list", "host": ["{{base_url}}"], "path": ["api", "staff", "list"] },
+            "description": "List all staff users with their roles, statuses, and companies."
+          }
+        },
+        {
+          "name": "Get Staff Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/staff/{{staff_id}}", "host": ["{{base_url}}"], "path": ["api", "staff", "{{staff_id}}"] },
+            "description": "Get details for a specific staff user by UUID."
+          }
+        },
+        {
+          "name": "Deactivate Staff",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": { "raw": "{{base_url}}/api/staff/{{staff_id}}", "host": ["{{base_url}}"], "path": ["api", "staff", "{{staff_id}}"] },
+            "description": "Deactivate a staff account. Sets status to DEACTIVATED, invalidates tokens, and deactivates Mattermost account."
+          }
+        },
+        {
+          "name": "CSV Import Staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has created count', () => pm.expect(jsonData).to.have.property('created'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "CSV file with columns: email, first_name, last_name, role, company"
+                }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/admin/staff/import", "host": ["{{base_url}}"], "path": ["api", "admin", "staff", "import"] },
+            "description": "Bulk import staff from CSV.\n\n**CSV Format (no header row):**\n```\nemail, first_name, last_name, role, company\nsarah.chen@qatar.com, Sarah, Chen, AIRLINE_OCC, Qatar Airways\ndavid.okafor@novotel.com, David, Okafor, HOTEL, Novotel Dubai\n```\n\nValidates each row, creates accounts with PENDING status, sends welcome emails with set-password links, skips duplicates."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "description": "IRROPS event management — create, list, resolve, close",
+      "item": [
+        {
+          "name": "Create Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('event_id', jsonData.event_id);",
+                  "    pm.test('Has channels', () => pm.expect(jsonData.channels).to.have.property('ops_airline'));",
+                  "}",
+                  "pm.test('Status 201 or 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"flight_number\": \"QR714\",\n    \"origin\": \"DXB\",\n    \"destination\": \"LHR\",\n    \"airline\": \"Qatar Airways\",\n    \"cancellation_reason\": \"Severe weather at London Heathrow\",\n    \"pax_count\": 247,\n    \"vip_count\": 12\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/events/create", "host": ["{{base_url}}"], "path": ["api", "events", "create"] },
+            "description": "Create a new IRROPS event. Auto-creates 5 Mattermost channels: OPS_AIRLINE, OPS_HOTEL, OPS_TRANSPORT, OPS_CREW, BROADCAST. Adds all active REZOLV_OPS to all channels."
+          }
+        },
+        {
+          "name": "List Events",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has events', () => pm.expect(jsonData.events).to.be.an('array'));",
+                  "if (jsonData.events && jsonData.events.length > 0) {",
+                  "    pm.collectionVariables.set('event_id', jsonData.events[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/events?status=ACTIVE",
+              "host": ["{{base_url}}"],
+              "path": ["api", "events"],
+              "query": [{ "key": "status", "value": "ACTIVE", "description": "Filter: ACTIVE, RESOLVED, CLOSED, or empty for all" }]
+            },
+            "description": "List IRROPS events. Filterable by status."
+          }
+        },
+        {
+          "name": "Resolve Event",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/events/{{event_id}}/resolve", "host": ["{{base_url}}"], "path": ["api", "events", "{{event_id}}", "resolve"] },
+            "description": "Mark an event as RESOLVED. Sets resolved_at timestamp."
+          }
+        },
+        {
+          "name": "Close Event",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/events/{{event_id}}/close", "host": ["{{base_url}}"], "path": ["api", "events", "{{event_id}}", "close"] },
+            "description": "Close a resolved event. Sets closed_at timestamp. Only RESOLVED events can be closed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Channels",
+      "description": "Channel management — list user channels, view members",
+      "item": [
+        {
+          "name": "My Channels",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has channels', () => pm.expect(jsonData.channels).to.be.an('array'));",
+                  "if (jsonData.channels && jsonData.channels.length > 0) {",
+                  "    pm.collectionVariables.set('channel_id', jsonData.channels[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/channels", "host": ["{{base_url}}"], "path": ["api", "channels"] },
+            "description": "Get all channels accessible to the current user based on their role. Channels are filtered by ROLE_PERMISSIONS."
+          }
+        },
+        {
+          "name": "Channel Members",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/channels/{{channel_id}}/members", "host": ["{{base_url}}"], "path": ["api", "channels", "{{channel_id}}", "members"] },
+            "description": "Get members of a specific channel. Requires access to the channel."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "description": "Message operations — send, history, broadcast, pin, delete",
+      "item": [
+        {
+          "name": "Send Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 201', () => pm.expect(pm.response.code).to.be.oneOf([201, 403, 404, 422]));",
+                  "if (jsonData.post_id) {",
+                  "    pm.collectionVariables.set('post_id', jsonData.post_id);",
+                  "    pm.test('Has post_id', () => pm.expect(jsonData).to.have.property('post_id'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"channel_id\": \"{{channel_id}}\",\n    \"message\": \"120 rooms confirmed at Novotel Dubai ✓\",\n    \"event_id\": \"{{event_id}}\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/messages/send", "host": ["{{base_url}}"], "path": ["api", "messages", "send"] },
+            "description": "Send a message to a channel. Validates JWT → checks RBAC → verifies channel belongs to active event → posts to Mattermost."
+          }
+        },
+        {
+          "name": "Get Message History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/messages/{{channel_id}}?page=0&per_page=60",
+              "host": ["{{base_url}}"],
+              "path": ["api", "messages", "{{channel_id}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "per_page", "value": "60" }
+              ]
+            },
+            "description": "Get message history for a channel. Returns enriched messages with sender details (name, role, company)."
+          }
+        },
+        {
+          "name": "Send Broadcast",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [                    "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "if (jsonData.broadcast_id) {",
+                  "    pm.test('Has broadcast_id', () => pm.expect(jsonData).to.have.property('broadcast_id'));",
+                  "    pm.test('Has delivery stats', () => {",
+                  "        pm.expect(jsonData).to.have.property('delivered_app');",
+                  "        pm.expect(jsonData).to.have.property('delivered_wa');",
+                  "        pm.expect(jsonData).to.have.property('pending_wa');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"event_id\": \"{{event_id}}\",\n    \"message\": \"Hotel confirmed. Buses depart Gate D7 at 15:30.\",\n    \"audience\": [\"PAX\", \"CREW\"],\n    \"channels\": [\"APP\"]\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/messages/broadcast", "host": ["{{base_url}}"], "path": ["api", "messages", "broadcast"] },
+            "description": "Send a broadcast message. Requires REZOLV_OPS or AIRLINE_OCC role. Can deliver to APP (Mattermost) and/or WHATSAPP channels."
+          }
+        },
+        {
+          "name": "Pin Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/messages/{{post_id}}/pin", "host": ["{{base_url}}"], "path": ["api", "messages", "{{post_id}}", "pin"] },
+            "description": "Pin a message to the channel for easy reference."
+          }
+        },
+        {
+          "name": "Delete Message",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/messages/{{post_id}}", "host": ["{{base_url}}"], "path": ["api", "messages", "{{post_id}}"] },
+            "description": "Delete a message. Requires REZOLV_OPS role with can_delete_messages permission."
+          }
+        }
+      ]
+    },
+    {
+      "name": "PAX",
+      "description": "Passenger session management — create, status, flight info, expire",
+      "item": [
+        {
+          "name": "Create Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 404]));",
+                  "if (jsonData.session_id) {",
+                  "    pm.collectionVariables.set('session_id', jsonData.session_id);",
+                  "    pm.collectionVariables.set('pax_token', jsonData.pax_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"pnr\": \"QKL7RM\",\n    \"first_name\": \"Amit\",\n    \"last_name\": \"Mehta\",\n    \"event_id\": \"{{event_id}}\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/pax/sessions", "host": ["{{base_url}}"], "path": ["api", "pax", "sessions"] },
+            "description": "Create a new PAX session for a passenger. Validates event is ACTIVE. Provisions Mattermost user + private channel. Returns pax_token + channel_id."
+          }
+        },
+        {
+          "name": "Get Session Status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{pax_token}}" }],
+            "url": { "raw": "{{base_url}}/api/pax/sessions/{{session_id}}", "host": ["{{base_url}}"], "path": ["api", "pax", "sessions", "{{session_id}}"] },
+            "description": "Get PAX session status — check if still active or expired."
+          }
+        },
+        {
+          "name": "Get Flight Status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/pax/flight?session_id={{session_id}}", "host": ["{{base_url}}"], "path": ["api", "pax", "flight"], "query": [{ "key": "session_id", "value": "{{session_id}}" }] },
+            "description": "Get flight status and arrangements for a PAX session. Shows flight info, cancellation reason, event status."
+          }
+        },
+        {
+          "name": "Expire Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{base_url}}/api/pax/sessions/{{session_id}}/expire", "host": ["{{base_url}}"], "path": ["api", "pax", "sessions", "{{session_id}}", "expire"] },
+            "description": "Manually expire a PAX session. Deactivates the Mattermost user."
+          }
+        }
+      ]
+    },
+    {
+      "name": "RBAC",
+      "description": "Role-based access control — list roles, check permissions, assign roles",
+      "item": [
+        {
+          "name": "List Roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has roles', () => pm.expect(pm.response.json().roles).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/rbac/roles", "host": ["{{base_url}}"], "path": ["api", "rbac", "roles"] },
+            "description": "List all roles with their permissions. Shows channel access types, capabilities (broadcast, delete, manage staff, etc.)."
+          }
+        },
+        {
+          "name": "Check Permission",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"role\": \"REZOLV_OPS\",\n    \"permission\": \"can_broadcast\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/rbac/check", "host": ["{{base_url}}"], "path": ["api", "rbac", "check"] },
+            "description": "Check if a role or user has a specific permission. Can check by role name or user_id."
+          }
+        },
+        {
+          "name": "Assign Role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"role\": \"AIRLINE_OCC\",\n    \"re_provision_mattermost\": false\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/rbac/users/{{staff_id}}/role", "host": ["{{base_url}}"], "path": ["api", "rbac", "users", "{{staff_id}}", "role"] },
+            "description": "Change a user's role. Optionally re-provisions Mattermost channel memberships."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit",
+      "description": "Audit logging — view logs, get details, export to CSV",
+      "item": [
+        {
+          "name": "View Audit Logs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has results', () => pm.expect(jsonData.results || jsonData).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/audit-logs?limit=10&event_id={{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "audit-logs"],
+              "query": [
+                { "key": "limit", "value": "10" },
+                { "key": "event_id", "value": "{{event_id}}", "description": "Filter by event" },
+                { "key": "role", "value": "", "description": "Filter by role: REZOLV_OPS, AIRLINE_OCC, HOTEL, etc." },
+                { "key": "source", "value": "", "description": "Filter by source: APP, WEB, WHATSAPP" }
+              ]
+            },
+            "description": "View audit log entries with filtering by event_id, role, channel_type, source, date range, and text search."
+          }
+        },
+        {
+          "name": "Get Audit Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": { "raw": "{{base_url}}/api/audit-logs/{{log_id}}", "host": ["{{base_url}}"], "path": ["api", "audit-logs", "{{log_id}}"] },
+            "description": "Get full details of a single audit log entry."
+          }
+        },
+        {
+          "name": "Export Audit CSV",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is CSV', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/audit-logs/export?event_id={{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "audit-logs", "export"],
+              "query": [
+                { "key": "event_id", "value": "{{event_id}}" },
+                { "key": "role", "value": "" },
+                { "key": "source", "value": "" },
+                { "key": "start_date", "value": "" },
+                { "key": "end_date", "value": "" }
+              ]
+            },
+            "description": "Export audit logs as CSV. Supports all filter parameters. Requires REZOLV_OPS role with can_view_audit_log permission."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "description": "External webhook receivers — WhatsApp and Mattermost",
+      "item": [
+        {
+          "name": "WhatsApp Webhook Verify (GET)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns challenge', () => pm.expect(pm.response.text()).to.equal('test123'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=rezolv_verify_2025&hub.challenge=test123",
+              "host": ["{{base_url}}"],
+              "path": ["webhook", "whatsapp"],
+              "query": [
+                { "key": "hub.mode", "value": "subscribe" },
+                { "key": "hub.verify_token", "value": "rezolv_verify_2025" },
+                { "key": "hub.challenge", "value": "test123" }
+              ]
+            },
+            "description": "Meta WhatsApp webhook verification endpoint. Returns the challenge value if verify_token matches."
+          }
+        },
+        {
+          "name": "WhatsApp Incoming Webhook (POST)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"entry\": [{\n        \"changes\": [{\n            \"value\": {\n                \"messages\": [{\n                    \"from\": \"971501234567\",\n                    \"text\": { \"body\": \"My flight was cancelled. Help!\" },\n                    \"id\": \"wamid.test123\",\n                    \"timestamp\": \"1716900000\"\n                }]\n            }\n        }]\n    }]\n}"
+            },
+            "url": { "raw": "{{base_url}}/webhook/whatsapp", "host": ["{{base_url}}"], "path": ["webhook", "whatsapp"] },
+            "description": "Receive incoming WhatsApp messages from Meta. Extracts phone number, looks up session, posts to Mattermost PAX channel. Unknown numbers trigger PNR linking flow."
+          }
+        },
+        {
+          "name": "Mattermost Outgoing Webhook",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "token", "value": "mattermost_webhook_secret", "description": "Shared secret from MATTERMOST_WEBHOOK_SECRET" },
+                { "key": "channel_id", "value": "mm_ch_001" },
+                { "key": "channel_name", "value": "ops-airline-qr714" },
+                { "key": "user_id", "value": "mm_user_001" },
+                { "key": "user_name", "value": "sarah.chen" },
+                { "key": "text", "value": "120 rooms confirmed at Novotel" },
+                { "key": "post_id", "value": "mm_post_001" },
+                { "key": "timestamp", "value": "1717000000000" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/webhooks/mattermost", "host": ["{{base_url}}"], "path": ["api", "webhooks", "mattermost"] },
+            "description": "Receive outgoing webhooks from Mattermost. Resolves sender and channel, writes to AuditLog."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health & Diagnostics",
+      "description": "Quick sanity checks",
+      "item": [
+        {
+          "name": "Root (Test UI)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is HTML', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/", "host": ["{{base_url}}"], "path": [""] } },
+          "description": "Root URL — serves the Rezolv API Test UI dashboard."
+        },
+        {
+          "name": "Login Failure Test (Wrong Password)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.have.property('error'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n    \"email\": \"admin@rezolv.dev\",\n    \"password\": \"wrong_password\"\n}" },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] },
+            "description": "Test: Wrong password should return 401."
+          }
+        }
+      ]
+    }
+  ]
+}

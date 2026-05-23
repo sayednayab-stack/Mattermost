@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@next/swc-linux-x64-gnu": "^16.2.6",
     "next": "^15.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

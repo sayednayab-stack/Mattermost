@@ -9,16 +9,20 @@ Provides:
                     DELETE /api/staff/{id}   — Deactivate staff user (REZOLV_OPS only)
 """
 
+import secrets
 import logging
+from datetime import timedelta
 
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.authentication import StaffJWTAuthentication
-from core.models import StaffUser
+from core.models import StaffUser, PasswordResetToken
 from core.permissions import IsAccountActive, HasRole, HasPermission, role_has_permission
 from core.mattermost import MattermostClient, MattermostError
+from core.tasks import send_welcome_email
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +74,22 @@ class StaffCreateView(APIView):
         logger.info(
             f"Staff user created: {user.email} ({user.role}) "
             f"by {getattr(request.user, 'email', 'unknown')}"
+        )
+
+        # ── Generate password reset token and send welcome email ──
+        token_str = secrets.token_urlsafe(48)
+        expires_at = timezone.now() + timedelta(hours=48)
+
+        PasswordResetToken.objects.create(
+            user=user,
+            token=token_str,
+            expires_at=expires_at,
+        )
+
+        # Send welcome email asynchronously (Celery task)
+        send_welcome_email.delay(
+            staff_user_id=str(user.id),
+            reset_token=token_str,
         )
 
         # Optionally provision Mattermost account
